@@ -30,8 +30,7 @@ public record RunReport(
             Boolean checksumVerified,
             String dumpFormat,
             String dumpServerVersion,
-            String pgDumpVersion) {
-    }
+            String pgDumpVersion) {}
 
     /** Result for one target Postgres version. */
     public record TargetReport(

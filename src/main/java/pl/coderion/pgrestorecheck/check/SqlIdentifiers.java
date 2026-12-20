@@ -7,10 +7,11 @@ final class SqlIdentifiers {
 
     private static final Pattern SIMPLE = Pattern.compile("[A-Za-z_][A-Za-z0-9_$]*");
 
-    private SqlIdentifiers() {
-    }
+    private SqlIdentifiers() {}
 
-    /** Quotes {@code name} or {@code schema.name}; rejects anything that is not a plain identifier. */
+    /**
+     * Quotes {@code name} or {@code schema.name}; rejects anything that is not a plain identifier.
+     */
     static String quoteQualified(String name) {
         String[] parts = name.split("\\.", -1);
         if (parts.length > 2) {

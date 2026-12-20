@@ -11,8 +11,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
 
 /**
- * Entry point. {@code --pg-restore-check.mode=run-once} (default) performs one check and exits with 0, 1 or 2;
- * {@code scheduled} keeps running, executes the check on a cron schedule and serves Prometheus metrics.
+ * Entry point. {@code --pg-restore-check.mode=run-once} (default) performs one check and exits with
+ * 0, 1 or 2; {@code scheduled} keeps running, executes the check on a cron schedule and serves
+ * Prometheus metrics.
  */
 @SpringBootApplication
 @ConfigurationPropertiesScan

@@ -34,16 +34,48 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReportingTest {
 
     private static RunReport report(RunStatus status) {
-        var checks = List.of(
-                new CheckResult("connectivity", CheckStatus.PASSED, 5, "ok"),
-                new CheckResult("table-rows: patients", status == RunStatus.OK ? CheckStatus.PASSED : CheckStatus.FAILED,
-                        12, "3 rows, expected at least 1000"));
-        var target = new TargetReport("production", "postgres:16", status == RunStatus.OK, "16.4", 3000L, 42_000L,
-                "restored", List.of(), checks);
-        var source = new SourceReport("local", "db.dump", 1234L, Instant.parse("2026-01-01T00:00:00Z"), 3600L, 93600L,
-                "abc", null, null, "CUSTOM", "16.4", "16.4");
-        return new RunReport("r1", Instant.parse("2026-01-01T01:00:00Z"), Instant.parse("2026-01-01T01:01:00Z"),
-                60_000, status, List.of(), source, List.of(target));
+        var checks =
+                List.of(
+                        new CheckResult("connectivity", CheckStatus.PASSED, 5, "ok"),
+                        new CheckResult(
+                                "table-rows: patients",
+                                status == RunStatus.OK ? CheckStatus.PASSED : CheckStatus.FAILED,
+                                12,
+                                "3 rows, expected at least 1000"));
+        var target =
+                new TargetReport(
+                        "production",
+                        "postgres:16",
+                        status == RunStatus.OK,
+                        "16.4",
+                        3000L,
+                        42_000L,
+                        "restored",
+                        List.of(),
+                        checks);
+        var source =
+                new SourceReport(
+                        "local",
+                        "db.dump",
+                        1234L,
+                        Instant.parse("2026-01-01T00:00:00Z"),
+                        3600L,
+                        93600L,
+                        "abc",
+                        null,
+                        null,
+                        "CUSTOM",
+                        "16.4",
+                        "16.4");
+        return new RunReport(
+                "r1",
+                Instant.parse("2026-01-01T01:00:00Z"),
+                Instant.parse("2026-01-01T01:01:00Z"),
+                60_000,
+                status,
+                List.of(),
+                source,
+                List.of(target));
     }
 
     @Test
@@ -53,8 +85,11 @@ class ReportingTest {
 
         assertThat(file).exists().hasFileName("report-20260101T010000Z-r1.json");
         String json = Files.readString(dir.resolve("reports/latest.json"));
-        assertThat(json).contains("\"status\" : \"OK\"").contains("\"restoreMs\" : 42000")
-                .contains("\"name\" : \"table-rows: patients\"").contains("\"sizeBytes\" : 1234");
+        assertThat(json)
+                .contains("\"status\" : \"OK\"")
+                .contains("\"restoreMs\" : 42000")
+                .contains("\"name\" : \"table-rows: patients\"")
+                .contains("\"sizeBytes\" : 1234");
     }
 
     @Test
@@ -64,8 +99,12 @@ class ReportingTest {
         assertThat(store.previousRowCounts("production")).isEmpty();
         assertThat(store.lastSuccess()).isNull();
 
-        store.recordSuccess(Instant.parse("2026-02-02T00:00:00Z"), Map.of("production", Map.of("patients", 1500L)));
-        store.recordSuccess(Instant.parse("2026-02-03T00:00:00Z"), Map.of("candidate", Map.of("patients", 1400L)));
+        store.recordSuccess(
+                Instant.parse("2026-02-02T00:00:00Z"),
+                Map.of("production", Map.of("patients", 1500L)));
+        store.recordSuccess(
+                Instant.parse("2026-02-03T00:00:00Z"),
+                Map.of("candidate", Map.of("patients", 1400L)));
 
         assertThat(store.previousRowCounts("production")).containsEntry("patients", 1500L);
         assertThat(store.previousRowCounts("candidate")).containsEntry("patients", 1400L);
@@ -85,16 +124,27 @@ class ReportingTest {
         assertThat(registry.get("pg.restore.check.last.status").gauge().value()).isEqualTo(1);
         assertThat(registry.get("pg.restore.check.last.success.timestamp.seconds").gauge().value())
                 .isEqualTo(Instant.parse("2026-01-01T01:01:00Z").getEpochSecond());
-        assertThat(registry.get("pg.restore.check.backup.age.seconds").gauge().value()).isEqualTo(3600);
-        assertThat(registry.get("pg.restore.check.backup.size.bytes").gauge().value()).isEqualTo(1234);
-        assertThat(registry.get("pg.restore.check.restore.duration.seconds").tag("target", "production").gauge()
-                .value()).isEqualTo(42);
+        assertThat(registry.get("pg.restore.check.backup.age.seconds").gauge().value())
+                .isEqualTo(3600);
+        assertThat(registry.get("pg.restore.check.backup.size.bytes").gauge().value())
+                .isEqualTo(1234);
+        assertThat(
+                        registry.get("pg.restore.check.restore.duration.seconds")
+                                .tag("target", "production")
+                                .gauge()
+                                .value())
+                .isEqualTo(42);
 
         metrics.record(report(RunStatus.FAILED));
         assertThat(registry.get("pg.restore.check.last.status").gauge().value()).isEqualTo(0);
-        assertThat(registry.get("pg.restore.check.failed.checks").tag("target", "production").gauge().value())
+        assertThat(
+                        registry.get("pg.restore.check.failed.checks")
+                                .tag("target", "production")
+                                .gauge()
+                                .value())
                 .isEqualTo(1);
-        assertThat(registry.get("pg.restore.check.failed.checks.total.count").gauge().value()).isEqualTo(1);
+        assertThat(registry.get("pg.restore.check.failed.checks.total.count").gauge().value())
+                .isEqualTo(1);
         // the success timestamp is not overwritten by a failure
         assertThat(registry.get("pg.restore.check.last.success.timestamp.seconds").gauge().value())
                 .isEqualTo(Instant.parse("2026-01-01T01:01:00Z").getEpochSecond());
@@ -103,15 +153,16 @@ class ReportingTest {
     @Test
     void dispatcherNotifiesFailuresAlwaysAndSuccessOnlyWhenAsked() {
         List<RunStatus> sent = new ArrayList<>();
-        Notifier n = new Notifier() {
-            public String name() {
-                return "t";
-            }
+        Notifier n =
+                new Notifier() {
+                    public String name() {
+                        return "t";
+                    }
 
-            public void notify(RunReport r) {
-                sent.add(r.status());
-            }
-        };
+                    public void notify(RunReport r) {
+                        sent.add(r.status());
+                    }
+                };
         var quiet = new NotificationDispatcher(List.of(n), false);
         quiet.dispatch(report(RunStatus.OK));
         quiet.dispatch(report(RunStatus.FAILED));
@@ -124,20 +175,25 @@ class ReportingTest {
 
     @Test
     void googleChatNotifierPostsTextAndSurvivesErrors(WireMockRuntimeInfo wm) throws Exception {
-        wm.getWireMock().register(post(urlPathEqualTo("/hook")).willReturn(aResponse().withStatus(200)));
+        wm.getWireMock()
+                .register(post(urlPathEqualTo("/hook")).willReturn(aResponse().withStatus(200)));
         String url = "http://localhost:" + wm.getHttpPort() + "/hook?key=K&token=SECRETTOKEN";
         var notifier = new GoogleChatNotifier("GCHAT", name -> url);
 
         notifier.notify(report(RunStatus.FAILED));
 
-        wm.getWireMock().verifyThat(postRequestedFor(urlPathEqualTo("/hook"))
-                .withRequestBody(containing("pg-restore-check: FAILED"))
-                .withRequestBody(containing("table-rows: patients")));
+        wm.getWireMock()
+                .verifyThat(
+                        postRequestedFor(urlPathEqualTo("/hook"))
+                                .withRequestBody(containing("pg-restore-check: FAILED"))
+                                .withRequestBody(containing("table-rows: patients")));
 
-        wm.getWireMock().register(post(urlPathEqualTo("/bad")).willReturn(aResponse().withStatus(500)));
+        wm.getWireMock()
+                .register(post(urlPathEqualTo("/bad")).willReturn(aResponse().withStatus(500)));
         new GoogleChatNotifier("GCHAT", name -> "http://localhost:" + wm.getHttpPort() + "/bad")
                 .notify(report(RunStatus.FAILED)); // must not throw
 
-        new GoogleChatNotifier("GCHAT", name -> null).notify(report(RunStatus.FAILED)); // unset variable: skipped
+        new GoogleChatNotifier("GCHAT", name -> null)
+                .notify(report(RunStatus.FAILED)); // unset variable: skipped
     }
 }

@@ -13,7 +13,8 @@ public final class ConnectivityCheck implements Check {
 
     @Override
     public CheckOutcome run(CheckContext ctx) throws Exception {
-        try (Statement st = ctx.statement(); ResultSet rs = st.executeQuery("select current_database(), version()")) {
+        try (Statement st = ctx.statement();
+                ResultSet rs = st.executeQuery("select current_database(), version()")) {
             rs.next();
             return CheckOutcome.pass("connected to '" + rs.getString(1) + "'");
         }

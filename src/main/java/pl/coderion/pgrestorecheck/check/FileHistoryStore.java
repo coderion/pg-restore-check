@@ -13,7 +13,9 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@link HistoryStore} backed by a small JSON file ({@code history.json} in the report directory). */
+/**
+ * {@link HistoryStore} backed by a small JSON file ({@code history.json} in the report directory).
+ */
 public class FileHistoryStore implements HistoryStore {
 
     private static final Logger log = LoggerFactory.getLogger(FileHistoryStore.class);
@@ -55,7 +57,8 @@ public class FileHistoryStore implements HistoryStore {
     }
 
     @Override
-    public synchronized void recordSuccess(Instant at, Map<String, Map<String, Long>> rowCountsByTarget) {
+    public synchronized void recordSuccess(
+            Instant at, Map<String, Map<String, Long>> rowCountsByTarget) {
         Map<String, Map<String, Long>> merged = new HashMap<>(load().rowCounts());
         merged.putAll(rowCountsByTarget);
         try {

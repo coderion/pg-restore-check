@@ -145,6 +145,9 @@
                 <version>${spotless.version}</version>
                 <configuration>
                     <java>
+                        <googleJavaFormat>
+                            <style>AOSP</style>
+                        </googleJavaFormat>
                         <importOrder>
                             <order>java,javax,,pl.coderion,\#</order>
                         </importOrder>

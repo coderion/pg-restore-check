@@ -13,7 +13,8 @@ import java.util.stream.Collectors;
  */
 public final class ForeignKeyCheck implements Check {
 
-    private static final String LIST_FKS = """
+    private static final String LIST_FKS =
+            """
             select c.conname,
                    c.conrelid::regclass::text as child,
                    c.confrelid::regclass::text as parent,
@@ -36,30 +37,56 @@ public final class ForeignKeyCheck implements Check {
 
     @Override
     public CheckOutcome run(CheckContext ctx) throws Exception {
-        record Fk(String name, String child, String parent, List<String> childCols, List<String> parentCols) {
-        }
+        record Fk(
+                String name,
+                String child,
+                String parent,
+                List<String> childCols,
+                List<String> parentCols) {}
         List<Fk> fks = new ArrayList<>();
-        try (Statement st = ctx.statement(); ResultSet rs = st.executeQuery(LIST_FKS)) {
+        try (Statement st = ctx.statement();
+                ResultSet rs = st.executeQuery(LIST_FKS)) {
             while (rs.next()) {
-                fks.add(new Fk(rs.getString(1), rs.getString(2), rs.getString(3),
-                        toList(rs.getArray(4)), toList(rs.getArray(5))));
+                fks.add(
+                        new Fk(
+                                rs.getString(1),
+                                rs.getString(2),
+                                rs.getString(3),
+                                toList(rs.getArray(4)),
+                                toList(rs.getArray(5))));
             }
         }
         List<String> violations = new ArrayList<>();
         for (Fk fk : fks) {
-            String notNull = fk.childCols().stream().map(c -> "c." + SqlIdentifiers.quote(c) + " is not null")
-                    .collect(Collectors.joining(" and "));
-            String join = java.util.stream.IntStream.range(0, fk.childCols().size())
-                    .mapToObj(i -> "p." + SqlIdentifiers.quote(fk.parentCols().get(i)) + " = c."
-                            + SqlIdentifiers.quote(fk.childCols().get(i)))
-                    .collect(Collectors.joining(" and "));
-            String sql = "select count(*) from " + fk.child() + " c where " + notNull
-                    + " and not exists (select 1 from " + fk.parent() + " p where " + join + ")";
-            try (Statement st = ctx.statement(); ResultSet rs = st.executeQuery(sql)) {
+            String notNull =
+                    fk.childCols().stream()
+                            .map(c -> "c." + SqlIdentifiers.quote(c) + " is not null")
+                            .collect(Collectors.joining(" and "));
+            String join =
+                    java.util.stream.IntStream.range(0, fk.childCols().size())
+                            .mapToObj(i ->
+                                    "p."
+                                            + SqlIdentifiers.quote(fk.parentCols().get(i))
+                                            + " = c."
+                                            + SqlIdentifiers.quote(fk.childCols().get(i)))
+                            .collect(Collectors.joining(" and "));
+            String sql =
+                    "select count(*) from "
+                            + fk.child()
+                            + " c where "
+                            + notNull
+                            + " and not exists (select 1 from "
+                            + fk.parent()
+                            + " p where "
+                            + join
+                            + ")";
+            try (Statement st = ctx.statement();
+                    ResultSet rs = st.executeQuery(sql)) {
                 rs.next();
                 long orphans = rs.getLong(1);
                 if (orphans > 0) {
-                    violations.add(fk.name() + " on " + fk.child() + ": " + orphans + " orphaned rows");
+                    violations.add(
+                            fk.name() + " on " + fk.child() + ": " + orphans + " orphaned rows");
                 }
             }
         }

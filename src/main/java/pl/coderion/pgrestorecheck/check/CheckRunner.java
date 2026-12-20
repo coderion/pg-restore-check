@@ -9,7 +9,10 @@ import org.slf4j.LoggerFactory;
 
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
 
-/** Builds the configured checks (always starting with connectivity) and runs them with timing and error handling. */
+/**
+ * Builds the configured checks (always starting with connectivity) and runs them with timing and
+ * error handling.
+ */
 public class CheckRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CheckRunner.class);
@@ -41,13 +44,23 @@ public class CheckRunner {
             try {
                 outcome = check.run(ctx);
             } catch (Exception e) {
-                outcome = CheckOutcome.fail("error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                outcome =
+                        CheckOutcome.fail(
+                                "error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
             }
             long ms = (System.nanoTime() - start) / 1_000_000;
-            log.info("Check [{}] {} in {} ms: {}", check.name(), outcome.passed() ? "passed" : "FAILED", ms,
+            log.info(
+                    "Check [{}] {} in {} ms: {}",
+                    check.name(),
+                    outcome.passed() ? "passed" : "FAILED",
+                    ms,
                     outcome.message());
-            results.add(new CheckResult(check.name(),
-                    outcome.passed() ? CheckStatus.PASSED : CheckStatus.FAILED, ms, outcome.message()));
+            results.add(
+                    new CheckResult(
+                            check.name(),
+                            outcome.passed() ? CheckStatus.PASSED : CheckStatus.FAILED,
+                            ms,
+                            outcome.message()));
             if (check instanceof ConnectivityCheck && !outcome.passed()) {
                 break; // nothing else can work without a connection
             }

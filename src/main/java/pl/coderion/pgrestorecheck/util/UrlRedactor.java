@@ -2,11 +2,13 @@ package pl.coderion.pgrestorecheck.util;
 
 import java.net.URI;
 
-/** Strips everything that may carry secrets (query string, fragment, user info) from URLs before logging. */
+/**
+ * Strips everything that may carry secrets (query string, fragment, user info) from URLs before
+ * logging.
+ */
 public final class UrlRedactor {
 
-    private UrlRedactor() {
-    }
+    private UrlRedactor() {}
 
     public static String redact(URI uri) {
         if (uri == null) {

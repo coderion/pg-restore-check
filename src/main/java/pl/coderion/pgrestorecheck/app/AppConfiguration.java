@@ -82,17 +82,32 @@ public class AppConfiguration {
     }
 
     @Bean
-    NotificationDispatcher notificationDispatcher(ObjectProvider<Notifier> notifiers, RestoreCheckProperties props) {
-        return new NotificationDispatcher(notifiers.orderedStream().toList(), props.notifications().onSuccess());
+    NotificationDispatcher notificationDispatcher(
+            ObjectProvider<Notifier> notifiers, RestoreCheckProperties props) {
+        return new NotificationDispatcher(
+                notifiers.orderedStream().toList(), props.notifications().onSuccess());
     }
 
     @Bean
-    RestoreCheckService restoreCheckService(RestoreCheckProperties props, BackupSourceFactory sourceFactory,
-                                            DatabaseRestorer restorer, CheckRunner checkRunner,
-                                            HistoryStore history, ReportWriter reportWriter,
-                                            RestoreCheckMetrics metrics, NotificationDispatcher notifications,
-                                            Clock clock) {
-        return new RestoreCheckService(props, sourceFactory, restorer, checkRunner, history, reportWriter, metrics,
-                notifications, clock);
+    RestoreCheckService restoreCheckService(
+            RestoreCheckProperties props,
+            BackupSourceFactory sourceFactory,
+            DatabaseRestorer restorer,
+            CheckRunner checkRunner,
+            HistoryStore history,
+            ReportWriter reportWriter,
+            RestoreCheckMetrics metrics,
+            NotificationDispatcher notifications,
+            Clock clock) {
+        return new RestoreCheckService(
+                props,
+                sourceFactory,
+                restorer,
+                checkRunner,
+                history,
+                reportWriter,
+                metrics,
+                notifications,
+                clock);
     }
 }

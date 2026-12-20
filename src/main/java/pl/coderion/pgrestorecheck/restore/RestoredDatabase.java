@@ -6,9 +6,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Properties;
 
-/**
- * A restored, running database. Closing it destroys the container and its volumes.
- */
+/** A restored, running database. Closing it destroys the container and its volumes. */
 public final class RestoredDatabase implements AutoCloseable {
 
     private final String jdbcUrl;
@@ -20,8 +18,15 @@ public final class RestoredDatabase implements AutoCloseable {
     private final String serverVersion;
     private final List<String> warnings;
 
-    public RestoredDatabase(String jdbcUrl, String user, String password, Runnable cleanup, long startupMillis,
-                            long restoreMillis, String serverVersion, List<String> warnings) {
+    public RestoredDatabase(
+            String jdbcUrl,
+            String user,
+            String password,
+            Runnable cleanup,
+            long startupMillis,
+            long restoreMillis,
+            String serverVersion,
+            List<String> warnings) {
         this.jdbcUrl = jdbcUrl;
         this.user = user;
         this.password = password;

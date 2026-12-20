@@ -51,7 +51,10 @@ class DumpHeaderReaderTest {
 
     @Test
     void readsCustomFormatVersions(@TempDir Path dir) throws Exception {
-        Path f = Files.write(dir.resolve("a.dump"), customHeader("17.0 (Debian 17.0-1.pgdg120+1)", "17.0"));
+        Path f =
+                Files.write(
+                        dir.resolve("a.dump"),
+                        customHeader("17.0 (Debian 17.0-1.pgdg120+1)", "17.0"));
         DumpInfo info = DumpHeaderReader.read(f);
         assertThat(info.format()).isEqualTo(Format.CUSTOM);
         assertThat(info.sourceMajor()).isEqualTo(17);
@@ -61,16 +64,19 @@ class DumpHeaderReaderTest {
 
     @Test
     void readsPlainSqlComments(@TempDir Path dir) throws Exception {
-        Path f = Files.writeString(dir.resolve("a.sql"), """
-                --
-                -- PostgreSQL database dump
-                --
+        Path f =
+                Files.writeString(
+                        dir.resolve("a.sql"),
+                        """
+                        --
+                        -- PostgreSQL database dump
+                        --
 
-                -- Dumped from database version 15.8
-                -- Dumped by pg_dump version 16.4
+                        -- Dumped from database version 15.8
+                        -- Dumped by pg_dump version 16.4
 
-                SET statement_timeout = 0;
-                """);
+                        SET statement_timeout = 0;
+                        """);
         DumpInfo info = DumpHeaderReader.read(f);
         assertThat(info.format()).isEqualTo(Format.PLAIN);
         assertThat(info.sourceMajor()).isEqualTo(15);
@@ -79,9 +85,9 @@ class DumpHeaderReaderTest {
 
     @Test
     void recognisesGzipAndGarbage(@TempDir Path dir) throws Exception {
-        Path gz = Files.write(dir.resolve("a.gz"), new byte[]{0x1f, (byte) 0x8b, 8, 0, 0});
+        Path gz = Files.write(dir.resolve("a.gz"), new byte[] {0x1f, (byte) 0x8b, 8, 0, 0});
         assertThat(DumpHeaderReader.read(gz).format()).isEqualTo(Format.GZIP);
-        Path bin = Files.write(dir.resolve("b.bin"), new byte[]{1, 2, 0, 4, 5});
+        Path bin = Files.write(dir.resolve("b.bin"), new byte[] {1, 2, 0, 4, 5});
         assertThat(DumpHeaderReader.read(bin).format()).isEqualTo(Format.UNKNOWN);
     }
 

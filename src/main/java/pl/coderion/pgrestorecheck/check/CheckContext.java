@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Everything a {@link Check} may use: a read-only JDBC connection to the restored database and the row counts
- * observed in the previous successful run.
+ * Everything a {@link Check} may use: a read-only JDBC connection to the restored database and the
+ * row counts observed in the previous successful run.
  */
 public final class CheckContext {
 
@@ -19,8 +19,11 @@ public final class CheckContext {
     private final Map<String, Long> observedRowCounts = new TreeMap<>();
     private final Duration queryTimeout;
 
-    public CheckContext(Connection connection, String targetName, Map<String, Long> previousRowCounts,
-                        Duration queryTimeout) {
+    public CheckContext(
+            Connection connection,
+            String targetName,
+            Map<String, Long> previousRowCounts,
+            Duration queryTimeout) {
         this.connection = connection;
         this.targetName = targetName;
         this.previousRowCounts = previousRowCounts;

@@ -21,15 +21,20 @@ public final class TempFiles {
     public static final String PREFIX = "pgrc-";
     private static final Logger log = LoggerFactory.getLogger(TempFiles.class);
 
-    private TempFiles() {
-    }
+    private TempFiles() {}
 
-    /** Creates a fresh directory under {@code base} readable only by the current user (where supported). */
+    /**
+     * Creates a fresh directory under {@code base} readable only by the current user (where
+     * supported).
+     */
     public static Path createPrivateDir(Path base) throws IOException {
         Files.createDirectories(base);
         try {
-            return Files.createTempDirectory(base, PREFIX,
-                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            return Files.createTempDirectory(
+                    base,
+                    PREFIX,
+                    PosixFilePermissions.asFileAttribute(
+                            PosixFilePermissions.fromString("rwx------")));
         } catch (UnsupportedOperationException e) {
             return Files.createTempDirectory(base, PREFIX);
         }
@@ -48,13 +53,14 @@ public final class TempFiles {
             return;
         }
         try (Stream<Path> walk = Files.walk(root)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException e) {
-                    log.warn("Could not delete temporary path {}: {}", p, e.getMessage());
-                }
-            });
+            walk.sorted(Comparator.reverseOrder())
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException e) {
+                            log.warn("Could not delete temporary path {}: {}", p, e.getMessage());
+                        }
+                    });
         } catch (IOException | UncheckedIOException e) {
             log.warn("Could not clean up {}: {}", root, e.getMessage());
         }

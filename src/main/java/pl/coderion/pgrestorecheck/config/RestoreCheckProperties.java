@@ -10,9 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.context.properties.bind.Name;
 import org.springframework.util.unit.DataSize;
 
-/**
- * Root configuration of the tool, bound from the {@code pg-restore-check} prefix.
- */
+/** Root configuration of the tool, bound from the {@code pg-restore-check} prefix. */
 @ConfigurationProperties(prefix = "pg-restore-check")
 public record RestoreCheckProperties(
         @DefaultValue("run-once") Mode mode,
@@ -33,25 +31,33 @@ public record RestoreCheckProperties(
 
     /** How the application behaves once started. */
     public enum Mode {
-        RUN_ONCE, SCHEDULED, NONE
+        RUN_ONCE,
+        SCHEDULED,
+        NONE
     }
 
     public enum SourceType {
-        LOCAL, S3, HTTP
+        LOCAL,
+        S3,
+        HTTP
     }
 
     public enum ConnectMode {
-        /** Published port on 127.0.0.1 when running on the host, container IP when running in Docker. */
-        AUTO, PUBLISHED_PORT, CONTAINER_IP
+        /**
+         * Published port on 127.0.0.1 when running on the host, container IP when running in
+         * Docker.
+         */
+        AUTO,
+        PUBLISHED_PORT,
+        CONTAINER_IP
     }
 
-    /**
-     * Backup source. Only the fields relevant for the selected {@link SourceType} are used.
-     */
+    /** Backup source. Only the fields relevant for the selected {@link SourceType} are used. */
     public record Source(
             SourceType type,
             Duration maxAge,
-            // checksum (all sources): literal value, URL of a .sha256 file, or sidecar suffix (local, s3, http)
+            // checksum (all sources): literal value, URL of a .sha256 file, or sidecar suffix
+            // (local, s3, http)
             String checksum,
             String checksumUrl,
             String checksumSuffix,
@@ -76,12 +82,10 @@ public record RestoreCheckProperties(
             @DefaultValue("3") int maxRetries,
             @DefaultValue("yyyy-MM-dd") String dateFormat,
             @DefaultValue("1") int dateLookbackDays,
-            @DefaultValue("(\\d{4}-\\d{2}-\\d{2})") String filenameDateRegex) {
-    }
+            @DefaultValue("(\\d{4}-\\d{2}-\\d{2})") String filenameDateRegex) {}
 
     /** Authentication header whose value is read from an environment variable. */
-    public record Auth(@DefaultValue("Authorization") String header, String valueFromEnv) {
-    }
+    public record Auth(@DefaultValue("Authorization") String header, String valueFromEnv) {}
 
     /** A Postgres version (image) the backup is restored into. */
     public record Target(
@@ -106,8 +110,8 @@ public record RestoreCheckProperties(
     }
 
     /**
-     * One entry of the {@code checks} list. A single entry may enable several checks
-     * (for example a table row count together with a freshness check).
+     * One entry of the {@code checks} list. A single entry may enable several checks (for example a
+     * table row count together with a freshness check).
      */
     public record CheckSpec(
             String name,
@@ -129,8 +133,7 @@ public record RestoreCheckProperties(
         }
     }
 
-    public record Notify(String googleChatWebhookEnv, @DefaultValue("false") boolean onSuccess) {
-    }
+    public record Notify(String googleChatWebhookEnv, @DefaultValue("false") boolean onSuccess) {}
 
     public record Docker(
             String host,
@@ -138,6 +141,5 @@ public record RestoreCheckProperties(
             @DefaultValue("1h") Duration staleContainerAge,
             @DefaultValue("15m") Duration pullTimeout,
             Path workDir,
-            @DefaultValue("5m") Duration checkTimeout) {
-    }
+            @DefaultValue("5m") Duration checkTimeout) {}
 }

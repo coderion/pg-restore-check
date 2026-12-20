@@ -11,20 +11,20 @@ import java.util.regex.Pattern;
 import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
 
 /**
- * Reads the header of a dump to detect its format and the PostgreSQL version that produced it. Done in Java so that
- * the version is known even when the (older) {@code pg_restore} in the target container rejects the archive.
+ * Reads the header of a dump to detect its format and the PostgreSQL version that produced it. Done
+ * in Java so that the version is known even when the (older) {@code pg_restore} in the target
+ * container rejects the archive.
  */
 public final class DumpHeaderReader {
 
     private static final int WINDOW = 64 * 1024;
-    private static final Pattern DUMPED_FROM = Pattern.compile("^-- Dumped from database version (.+)$",
-            Pattern.MULTILINE);
-    private static final Pattern DUMPED_BY = Pattern.compile("^-- Dumped by pg_dump version (.+)$",
-            Pattern.MULTILINE);
+    private static final Pattern DUMPED_FROM =
+            Pattern.compile("^-- Dumped from database version (.+)$", Pattern.MULTILINE);
+    private static final Pattern DUMPED_BY =
+            Pattern.compile("^-- Dumped by pg_dump version (.+)$", Pattern.MULTILINE);
     private static final Pattern MAJOR = Pattern.compile("^(\\d+)(?:\\.(\\d+))?");
 
-    private DumpHeaderReader() {
-    }
+    private DumpHeaderReader() {}
 
     public static DumpInfo read(Path file) throws IOException {
         byte[] head;
@@ -34,7 +34,8 @@ public final class DumpHeaderReader {
         if (startsWith(head, "PGDMP")) {
             return readCustom(head);
         }
-        if (head.length > 262 && new String(head, 257, 5, StandardCharsets.ISO_8859_1).equals("ustar")) {
+        if (head.length > 262
+                && new String(head, 257, 5, StandardCharsets.ISO_8859_1).equals("ustar")) {
             return new DumpInfo(Format.TAR, null, null, null);
         }
         if (head.length > 2 && (head[0] & 0xff) == 0x1f && (head[1] & 0xff) == 0x8b) {
@@ -45,7 +46,8 @@ public final class DumpHeaderReader {
             Matcher from = DUMPED_FROM.matcher(text);
             Matcher by = DUMPED_BY.matcher(text);
             String version = from.find() ? from.group(1).trim() : null;
-            return new DumpInfo(Format.PLAIN, majorOf(version), version, by.find() ? by.group(1).trim() : null);
+            return new DumpInfo(
+                    Format.PLAIN, majorOf(version), version, by.find() ? by.group(1).trim() : null);
         }
         return DumpInfo.unknown();
     }
@@ -110,7 +112,10 @@ public final class DumpHeaderReader {
         return true;
     }
 
-    /** pg_dump archive primitives: ints are a sign byte followed by {@code intSize} little-endian bytes. */
+    /**
+     * pg_dump archive primitives: ints are a sign byte followed by {@code intSize} little-endian
+     * bytes.
+     */
     private static final class Cursor {
         private final byte[] b;
         private int pos;

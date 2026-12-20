@@ -44,21 +44,24 @@ import pl.coderion.pgrestorecheck.util.UrlRedactor;
  * Downloads a backup from a single URL (optionally with a {@code {date}} placeholder).
  *
  * <ul>
- *   <li>HTTPS is mandatory unless {@code allow-insecure-http} is set; certificates are always verified.</li>
- *   <li>The body is streamed to an owner-only temporary file; size and total time are limited.</li>
- *   <li>Interrupted downloads are resumed with {@code Range} when the server advertises support.</li>
- *   <li>Redirects are followed manually: HTTPS is enforced on every hop and the auth header is dropped when
- *       the host changes. Tokens and query strings (presigned signatures) are never logged.</li>
+ *   <li>HTTPS is mandatory unless {@code allow-insecure-http} is set; certificates are always
+ *       verified.
+ *   <li>The body is streamed to an owner-only temporary file; size and total time are limited.
+ *   <li>Interrupted downloads are resumed with {@code Range} when the server advertises support.
+ *   <li>Redirects are followed manually: HTTPS is enforced on every hop and the auth header is
+ *       dropped when the host changes. Tokens and query strings (presigned signatures) are never
+ *       logged.
  * </ul>
  */
 public final class HttpBackupSource implements BackupSource {
 
     private static final Logger log = LoggerFactory.getLogger(HttpBackupSource.class);
-    private static final ExecutorService COPY_POOL = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "pgrc-download");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final ExecutorService COPY_POOL =
+            Executors.newCachedThreadPool(r -> {
+                Thread t = new Thread(r, "pgrc-download");
+                t.setDaemon(true);
+                return t;
+            });
     private static final Pattern URL_IN_TEXT = Pattern.compile("https?://\\S+");
     private static final int MAX_REDIRECTS = 5;
 
@@ -77,10 +80,11 @@ public final class HttpBackupSource implements BackupSource {
         this.workDir = workDir;
         this.clock = clock;
         this.env = env;
-        this.client = HttpClient.newBuilder()
-                .connectTimeout(cfg.connectTimeout())
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.client =
+                HttpClient.newBuilder()
+                        .connectTimeout(cfg.connectTimeout())
+                        .followRedirects(HttpClient.Redirect.NEVER)
+                        .build();
     }
 
     @Override
@@ -103,17 +107,24 @@ public final class HttpBackupSource implements BackupSource {
                     Download d = download(uri, file);
                     TempFiles.restrictToOwner(file);
                     String name = fileName(uri);
-                    Instant modified = d.lastModified() != null ? d.lastModified() : dateFromName(name);
-                    String expected = ChecksumVerifier.resolveExpected(cfg, sidecar(uri), authHeadersFor(uri));
-                    return new BackupHandle(file, new BackupMetadata(name, d.size(), modified, expected), dir);
+                    Instant modified =
+                            d.lastModified() != null ? d.lastModified() : dateFromName(name);
+                    String expected =
+                            ChecksumVerifier.resolveExpected(
+                                    cfg, sidecar(uri), authHeadersFor(uri));
+                    return new BackupHandle(
+                            file, new BackupMetadata(name, d.size(), modified, expected), dir);
                 } catch (NotFoundException e) {
                     notFound = e;
                 }
             }
-            throw notFound != null ? notFound : new BackupSourceException("No download URL candidates");
+            throw notFound != null
+                    ? notFound
+                    : new BackupSourceException("No download URL candidates");
         } catch (IOException e) {
             TempFiles.deleteQuietly(dir);
-            throw new BackupSourceException("Cannot prepare temporary storage: " + e.getMessage(), e);
+            throw new BackupSourceException(
+                    "Cannot prepare temporary storage: " + e.getMessage(), e);
         } catch (RuntimeException e) {
             TempFiles.deleteQuietly(dir);
             throw e;
@@ -138,8 +149,10 @@ public final class HttpBackupSource implements BackupSource {
 
     private void requireSecure(URI uri) {
         if (!"https".equalsIgnoreCase(uri.getScheme()) && !cfg.allowInsecureHttp()) {
-            throw new BackupSourceException("HTTPS is required for " + UrlRedactor.redact(uri)
-                    + " (set source.allow-insecure-http: true to override, not recommended)");
+            throw new BackupSourceException(
+                    "HTTPS is required for "
+                            + UrlRedactor.redact(uri)
+                            + " (set source.allow-insecure-http: true to override, not recommended)");
         }
     }
 
@@ -149,8 +162,10 @@ public final class HttpBackupSource implements BackupSource {
         }
         String value = env.apply(cfg.auth().valueFromEnv());
         if (value == null || value.isBlank()) {
-            throw new BackupSourceException("Environment variable " + cfg.auth().valueFromEnv()
-                    + " (source.auth.value-from-env) is not set");
+            throw new BackupSourceException(
+                    "Environment variable "
+                            + cfg.auth().valueFromEnv()
+                            + " (source.auth.value-from-env) is not set");
         }
         return Map.of(cfg.auth().header(), value);
     }
@@ -165,7 +180,8 @@ public final class HttpBackupSource implements BackupSource {
     }
 
     private static boolean sameOrigin(URI a, URI b) {
-        return a.getHost() != null && a.getHost().equalsIgnoreCase(b.getHost())
+        return a.getHost() != null
+                && a.getHost().equalsIgnoreCase(b.getHost())
                 && String.valueOf(a.getScheme()).equalsIgnoreCase(String.valueOf(b.getScheme()))
                 && effectivePort(a) == effectivePort(b);
     }
@@ -180,8 +196,12 @@ public final class HttpBackupSource implements BackupSource {
                 throw new BackupSourceException(
                         "source.checksum-suffix cannot be used with URLs that have a query string; use checksum-url");
             }
-            return HttpTextFetcher.get(URI.create(uri + suffix), authHeadersFor(uri), cfg.allowInsecureHttp(),
-                    cfg.connectTimeout(), cfg.responseTimeout());
+            return HttpTextFetcher.get(
+                    URI.create(uri + suffix),
+                    authHeadersFor(uri),
+                    cfg.allowInsecureHttp(),
+                    cfg.connectTimeout(),
+                    cfg.responseTimeout());
         };
     }
 
@@ -198,7 +218,8 @@ public final class HttpBackupSource implements BackupSource {
         }
         String text = m.groupCount() >= 1 ? m.group(1) : m.group();
         try {
-            return LocalDate.parse(text, DateTimeFormatter.ofPattern(cfg.dateFormat())).atStartOfDay(ZoneOffset.UTC)
+            return LocalDate.parse(text, DateTimeFormatter.ofPattern(cfg.dateFormat()))
+                    .atStartOfDay(ZoneOffset.UTC)
                     .toInstant();
         } catch (DateTimeParseException e) {
             try {
@@ -211,8 +232,7 @@ public final class HttpBackupSource implements BackupSource {
 
     // ---- download with resume -------------------------------------------------------------------
 
-    private record Download(long size, Instant lastModified) {
-    }
+    private record Download(long size, Instant lastModified) {}
 
     private static final class NotFoundException extends BackupSourceException {
         NotFoundException(String message) {
@@ -237,11 +257,18 @@ public final class HttpBackupSource implements BackupSource {
                 try (InputStream body = resp.body()) {
                     boolean append;
                     if (status == 401 || status == 403) {
-                        throw new BackupSourceException("Server denied access (HTTP " + status + ") for "
-                                + UrlRedactor.redact(uri) + "; check the credentials");
+                        throw new BackupSourceException(
+                                "Server denied access (HTTP "
+                                        + status
+                                        + ") for "
+                                        + UrlRedactor.redact(uri)
+                                        + "; check the credentials");
                     } else if (status == 404) {
-                        throw new NotFoundException("Backup not found (HTTP 404) at " + UrlRedactor.redact(uri));
-                    } else if (status == 206 && written.get() > 0 && contentRangeStart(resp) == written.get()) {
+                        throw new NotFoundException(
+                                "Backup not found (HTTP 404) at " + UrlRedactor.redact(uri));
+                    } else if (status == 206
+                            && written.get() > 0
+                            && contentRangeStart(resp) == written.get()) {
                         append = true;
                     } else if (status == 200 || status == 206) {
                         if (status == 206) {
@@ -249,52 +276,82 @@ public final class HttpBackupSource implements BackupSource {
                         }
                         written.set(0);
                         append = false;
-                        total = resp.headers().firstValueAsLong("Content-Length").stream().boxed().findFirst()
-                                .orElse(null);
+                        total =
+                                resp.headers().firstValueAsLong("Content-Length").stream()
+                                        .boxed()
+                                        .findFirst()
+                                        .orElse(null);
                         if (total != null && total > maxSize) {
-                            throw new BackupSourceException("Backup size " + total + " bytes exceeds source.max-size ("
-                                    + maxSize + " bytes)");
+                            throw new BackupSourceException(
+                                    "Backup size "
+                                            + total
+                                            + " bytes exceeds source.max-size ("
+                                            + maxSize
+                                            + " bytes)");
                         }
-                        lastModified = resp.headers().firstValue("Last-Modified").map(HttpBackupSource::parseHttpDate)
-                                .orElse(null);
+                        lastModified =
+                                resp.headers()
+                                        .firstValue("Last-Modified")
+                                        .map(HttpBackupSource::parseHttpDate)
+                                        .orElse(null);
                         String etag = resp.headers().firstValue("ETag").orElse(null);
-                        validator = etag != null && !etag.startsWith("W/") ? etag
-                                : resp.headers().firstValue("Last-Modified").orElse(null);
-                        ranges = resp.headers().firstValue("Accept-Ranges")
-                                .map(v -> v.equalsIgnoreCase("bytes")).orElse(false);
+                        validator =
+                                etag != null && !etag.startsWith("W/")
+                                        ? etag
+                                        : resp.headers().firstValue("Last-Modified").orElse(null);
+                        ranges =
+                                resp.headers()
+                                        .firstValue("Accept-Ranges")
+                                        .map(v -> v.equalsIgnoreCase("bytes"))
+                                        .orElse(false);
                     } else if (status >= 500) {
                         throw new IOException("server error HTTP " + status);
                     } else {
-                        throw new BackupSourceException("Unexpected HTTP status " + status + " from "
-                                + UrlRedactor.redact(uri));
+                        throw new BackupSourceException(
+                                "Unexpected HTTP status "
+                                        + status
+                                        + " from "
+                                        + UrlRedactor.redact(uri));
                     }
                     copy(body, file, append, written, maxSize, deadlineNanos);
                 }
                 if (total != null && written.get() != total) {
-                    throw new IOException("incomplete download (" + written.get() + " of " + total + " bytes)");
+                    throw new IOException(
+                            "incomplete download (" + written.get() + " of " + total + " bytes)");
                 }
                 return new Download(written.get(), lastModified);
             } catch (IOException e) {
                 attempt++;
                 if (attempt > cfg.maxRetries() || System.nanoTime() > deadlineNanos) {
-                    throw new BackupSourceException("Download from " + UrlRedactor.redact(uri) + " failed after "
-                            + attempt + " attempt(s): " + describe(e), e);
+                    throw new BackupSourceException(
+                            "Download from "
+                                    + UrlRedactor.redact(uri)
+                                    + " failed after "
+                                    + attempt
+                                    + " attempt(s): "
+                                    + describe(e),
+                            e);
                 }
-                log.warn("Download interrupted after {} bytes ({}); retrying{}", written.get(), describe(e),
+                log.warn(
+                        "Download interrupted after {} bytes ({}); retrying{}",
+                        written.get(),
+                        describe(e),
                         ranges && written.get() > 0 ? " with Range" : " from scratch");
                 sleep(200L * attempt);
             }
         }
     }
 
-    private HttpResponse<InputStream> send(URI start, long rangeFrom, String validator) throws IOException {
+    private HttpResponse<InputStream> send(URI start, long rangeFrom, String validator)
+            throws IOException {
         URI current = start;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             requireSecure(current);
-            HttpRequest.Builder rb = HttpRequest.newBuilder(current)
-                    .timeout(cfg.responseTimeout())
-                    .header("User-Agent", "pg-restore-check")
-                    .GET();
+            HttpRequest.Builder rb =
+                    HttpRequest.newBuilder(current)
+                            .timeout(cfg.responseTimeout())
+                            .header("User-Agent", "pg-restore-check")
+                            .GET();
             authHeadersFor(current).forEach(rb::header);
             if (rangeFrom > 0) {
                 rb.header("Range", "bytes=" + rangeFrom + "-");
@@ -323,30 +380,49 @@ public final class HttpBackupSource implements BackupSource {
 
     private static long contentRangeStart(HttpResponse<?> resp) {
         // Content-Range: bytes 400-999/1000
-        return resp.headers().firstValue("Content-Range")
+        return resp.headers()
+                .firstValue("Content-Range")
                 .map(v -> {
                     Matcher m = Pattern.compile("bytes (\\d+)-").matcher(v);
                     return m.find() ? Long.parseLong(m.group(1)) : -1L;
-                }).orElse(-1L);
+                })
+                .orElse(-1L);
     }
 
-    private static void copy(InputStream in, Path file, boolean append, AtomicLong written, long maxSize,
-                             long deadlineNanos) throws IOException {
-        Future<?> task = COPY_POOL.submit(() -> {
-            StandardOpenOption mode = append ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING;
-            try (OutputStream out = Files.newOutputStream(file, StandardOpenOption.CREATE,
-                    StandardOpenOption.WRITE, mode)) {
-                byte[] buf = new byte[1 << 16];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                    if (written.addAndGet(n) > maxSize) {
-                        throw new BackupSourceException("Download exceeded source.max-size (" + maxSize + " bytes)");
+    private static void copy(
+            InputStream in,
+            Path file,
+            boolean append,
+            AtomicLong written,
+            long maxSize,
+            long deadlineNanos)
+            throws IOException {
+        Future<?> task =
+                COPY_POOL.submit(() -> {
+                    StandardOpenOption mode =
+                            append
+                                    ? StandardOpenOption.APPEND
+                                    : StandardOpenOption.TRUNCATE_EXISTING;
+                    try (OutputStream out =
+                            Files.newOutputStream(
+                                    file,
+                                    StandardOpenOption.CREATE,
+                                    StandardOpenOption.WRITE,
+                                    mode)) {
+                        byte[] buf = new byte[1 << 16];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                            if (written.addAndGet(n) > maxSize) {
+                                throw new BackupSourceException(
+                                        "Download exceeded source.max-size ("
+                                                + maxSize
+                                                + " bytes)");
+                            }
+                        }
                     }
-                }
-            }
-            return null;
-        });
+                    return null;
+                });
         try {
             task.get(Math.max(1, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {

@@ -12,9 +12,15 @@ import pl.coderion.pgrestorecheck.config.ConfigValidator;
 import pl.coderion.pgrestorecheck.config.ConfigurationException;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 
-/** {@code run-once} mode: one check, then exit with 0 (OK), 1 (check failed) or 2 (configuration/environment error). */
+/**
+ * {@code run-once} mode: one check, then exit with 0 (OK), 1 (check failed) or 2
+ * (configuration/environment error).
+ */
 @Component
-@ConditionalOnProperty(name = "pg-restore-check.mode", havingValue = "run-once", matchIfMissing = true)
+@ConditionalOnProperty(
+        name = "pg-restore-check.mode",
+        havingValue = "run-once",
+        matchIfMissing = true)
 public class RunOnceRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(RunOnceRunner.class);

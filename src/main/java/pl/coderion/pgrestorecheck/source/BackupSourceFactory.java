@@ -12,9 +12,10 @@ public class BackupSourceFactory {
 
     public BackupSourceFactory(RestoreCheckProperties props) {
         this.props = props;
-        this.workDir = props.docker().workDir() != null
-                ? props.docker().workDir()
-                : Path.of(System.getProperty("java.io.tmpdir"));
+        this.workDir =
+                props.docker().workDir() != null
+                        ? props.docker().workDir()
+                        : Path.of(System.getProperty("java.io.tmpdir"));
     }
 
     public Path workDir() {

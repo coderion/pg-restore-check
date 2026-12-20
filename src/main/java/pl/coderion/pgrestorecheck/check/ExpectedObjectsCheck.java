@@ -9,9 +9,11 @@ import java.util.List;
 public final class ExpectedObjectsCheck implements Check {
 
     public enum Kind {
-        INDEX("indexes",
+        INDEX(
+                "indexes",
                 "select 1 from pg_indexes where indexname = ? and (?::text is null or schemaname = ?)"),
-        CONSTRAINT("constraints",
+        CONSTRAINT(
+                "constraints",
                 "select 1 from pg_constraint c join pg_namespace n on n.oid = c.connamespace "
                         + "where c.conname = ? and (?::text is null or n.nspname = ?)");
 

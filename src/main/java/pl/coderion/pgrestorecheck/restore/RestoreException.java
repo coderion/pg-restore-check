@@ -13,8 +13,12 @@ public class RestoreException extends RuntimeException {
         this(message, 0, null, List.of(), null);
     }
 
-    public RestoreException(String message, long restoreMillis, String serverVersion, List<String> warnings,
-                            Throwable cause) {
+    public RestoreException(
+            String message,
+            long restoreMillis,
+            String serverVersion,
+            List<String> warnings,
+            Throwable cause) {
         super(message, cause);
         this.restoreMillis = restoreMillis;
         this.serverVersion = serverVersion;

@@ -13,8 +13,8 @@ import java.util.stream.Stream;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 
 /**
- * Newest file in a local (or network-mounted) directory matching a glob/regex. The file is used in place,
- * read-only, and is never deleted.
+ * Newest file in a local (or network-mounted) directory matching a glob/regex. The file is used in
+ * place, read-only, and is never deleted.
  */
 public final class LocalBackupSource implements BackupSource {
 
@@ -36,28 +36,49 @@ public final class LocalBackupSource implements BackupSource {
         String suffix = cfg.checksumSuffix();
         List<Path> candidates;
         try (Stream<Path> files = Files.list(dir)) {
-            candidates = files
-                    .filter(Files::isRegularFile)
-                    .filter(p -> matcher.test(p.getFileName().toString()))
-                    .filter(p -> suffix == null || suffix.isBlank() || !p.getFileName().toString().endsWith(suffix))
-                    .toList();
+            candidates =
+                    files.filter(Files::isRegularFile)
+                            .filter(p -> matcher.test(p.getFileName().toString()))
+                            .filter(p ->
+                                    suffix == null
+                                            || suffix.isBlank()
+                                            || !p.getFileName().toString().endsWith(suffix))
+                            .toList();
         } catch (IOException e) {
-            throw new BackupSourceException("Cannot list backup directory " + dir + ": " + e.getMessage(), e);
+            throw new BackupSourceException(
+                    "Cannot list backup directory " + dir + ": " + e.getMessage(), e);
         }
-        Path newest = candidates.stream()
-                .max(Comparator.comparing(LocalBackupSource::mtime).thenComparing(p -> p.getFileName().toString()))
-                .orElseThrow(() -> new BackupSourceException(
-                        "No file matching '" + cfg.pattern() + "' found in " + dir));
+        Path newest =
+                candidates.stream()
+                        .max(
+                                Comparator.comparing(LocalBackupSource::mtime)
+                                        .thenComparing(p -> p.getFileName().toString()))
+                        .orElseThrow(() ->
+                                new BackupSourceException(
+                                        "No file matching '"
+                                                + cfg.pattern()
+                                                + "' found in "
+                                                + dir));
         try {
             BasicFileAttributes attrs = Files.readAttributes(newest, BasicFileAttributes.class);
-            String expected = ChecksumVerifier.resolveExpected(cfg,
-                    sfx -> Files.readString(newest.resolveSibling(newest.getFileName() + sfx)), Map.of());
-            return new BackupHandle(newest,
-                    new BackupMetadata(newest.getFileName().toString(), attrs.size(),
-                            attrs.lastModifiedTime().toInstant(), expected),
+            String expected =
+                    ChecksumVerifier.resolveExpected(
+                            cfg,
+                            sfx ->
+                                    Files.readString(
+                                            newest.resolveSibling(newest.getFileName() + sfx)),
+                            Map.of());
+            return new BackupHandle(
+                    newest,
+                    new BackupMetadata(
+                            newest.getFileName().toString(),
+                            attrs.size(),
+                            attrs.lastModifiedTime().toInstant(),
+                            expected),
                     null);
         } catch (IOException e) {
-            throw new BackupSourceException("Cannot read backup file " + newest + ": " + e.getMessage(), e);
+            throw new BackupSourceException(
+                    "Cannot read backup file " + newest + ": " + e.getMessage(), e);
         }
     }
 

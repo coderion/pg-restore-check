@@ -43,8 +43,9 @@ import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * End-to-end tests with real Postgres containers: a fixture database is dumped with {@code pg_dump} and the whole
- * tool is run against the dump. Also verifies that containers, volumes and temporary files do not survive a run.
+ * End-to-end tests with real Postgres containers: a fixture database is dumped with {@code pg_dump}
+ * and the whole tool is run against the dump. Also verifies that containers, volumes and temporary
+ * files do not survive a run.
  */
 class RestoreFlowIT {
 
@@ -55,8 +56,7 @@ class RestoreFlowIT {
     static PostgreSQLContainer source17;
     static DockerClient docker;
 
-    @TempDir
-    Path tmp;
+    @TempDir Path tmp;
     Path backups;
     Path work;
     Path reports;
@@ -69,19 +69,26 @@ class RestoreFlowIT {
         source16.start();
         source17.start();
         for (PostgreSQLContainer c : List.of(source16, source17)) {
-            try (Connection conn = DriverManager.getConnection(c.getJdbcUrl(), c.getUsername(), c.getPassword());
-                 Statement st = conn.createStatement()) {
+            try (Connection conn =
+                            DriverManager.getConnection(
+                                    c.getJdbcUrl(), c.getUsername(), c.getPassword());
+                    Statement st = conn.createStatement()) {
                 st.execute("create extension pgcrypto");
                 st.execute("create table patients (id serial primary key, name text not null)");
-                st.execute("create table visits (id serial primary key, "
-                        + "patient_id int not null references patients(id), visited_at timestamptz not null)");
+                st.execute(
+                        "create table visits (id serial primary key, "
+                                + "patient_id int not null references patients(id), visited_at timestamptz not null)");
                 st.execute("create index idx_visits_patient on visits(patient_id)");
-                st.execute("insert into patients(name) select 'Patient ' || g from generate_series(1, 1500) g");
-                st.execute("insert into visits(patient_id, visited_at) "
-                        + "select 1 + g % 1500, now() - (g || ' minutes')::interval from generate_series(1, 3000) g");
+                st.execute(
+                        "insert into patients(name) select 'Patient ' || g from generate_series(1, 1500) g");
+                st.execute(
+                        "insert into visits(patient_id, visited_at) "
+                                + "select 1 + g % 1500, now() - (g || ' minutes')::interval from generate_series(1, 3000) g");
             }
         }
-        docker = DockerClientFactory.create(TestConfig.bind(Map.of("pg-restore-check.mode", "run-once")));
+        docker =
+                DockerClientFactory.create(
+                        TestConfig.bind(Map.of("pg-restore-check.mode", "run-once")));
     }
 
     @AfterAll
@@ -99,11 +106,20 @@ class RestoreFlowIT {
         history = new FileHistoryStore(reports.resolve("history.json"));
     }
 
-    // ---- helpers ------------------------------------------------------------------------------------
+    // ---- helpers
+    // ------------------------------------------------------------------------------------
 
     private Path dump(PostgreSQLContainer c, String name, String... pgDumpArgs) throws Exception {
-        List<String> cmd = new java.util.ArrayList<>(List.of("pg_dump", "-U", c.getUsername(), "-d", "appdb",
-                "-f", "/tmp/out.dump"));
+        List<String> cmd =
+                new java.util.ArrayList<>(
+                        List.of(
+                                "pg_dump",
+                                "-U",
+                                c.getUsername(),
+                                "-d",
+                                "appdb",
+                                "-f",
+                                "/tmp/out.dump"));
         cmd.addAll(List.of(pgDumpArgs));
         var r = c.execInContainer(cmd.toArray(String[]::new));
         assertThat(r.getExitCode()).as(r.getStderr()).isZero();
@@ -134,7 +150,8 @@ class RestoreFlowIT {
         p.put("pg-restore-check.checks[1].min-rows", "1000");
         p.put("pg-restore-check.checks[1].freshness-column", "visited_at");
         p.put("pg-restore-check.checks[1].freshness-max-age", "1h");
-        p.put("pg-restore-check.checks[2].sql",
+        p.put(
+                "pg-restore-check.checks[2].sql",
                 "select count(*) from visits where visited_at > now() - interval '7 days'");
         p.put("pg-restore-check.checks[2].expect", "> 0");
         p.put("pg-restore-check.checks[3].foreign-keys", "true");
@@ -149,10 +166,17 @@ class RestoreFlowIT {
         RestoreCheckProperties props = TestConfig.bind(config);
         var registry = new SimpleMeterRegistry();
         lastMetrics = new RestoreCheckMetrics(registry);
-        var service = new RestoreCheckService(props, new BackupSourceFactory(props),
-                new DockerDatabaseRestorer(docker, props), new CheckRunner(List.of(new BuiltInCheckProvider())),
-                history, new ReportWriter(props.reportDir()), lastMetrics,
-                new NotificationDispatcher(List.of(), false), Clock.systemUTC());
+        var service =
+                new RestoreCheckService(
+                        props,
+                        new BackupSourceFactory(props),
+                        new DockerDatabaseRestorer(docker, props),
+                        new CheckRunner(List.of(new BuiltInCheckProvider())),
+                        history,
+                        new ReportWriter(props.reportDir()),
+                        lastMetrics,
+                        new NotificationDispatcher(List.of(), false),
+                        Clock.systemUTC());
         int volumesBefore = docker.listVolumesCmd().exec().getVolumes().size();
 
         RunReport report = service.run();
@@ -162,10 +186,15 @@ class RestoreFlowIT {
     }
 
     private void assertNoLeftovers(int volumesBefore) throws Exception {
-        assertThat(docker.listContainersCmd().withShowAll(true)
-                .withLabelFilter(Map.of(DockerDatabaseRestorer.LABEL, "true")).exec())
-                .as("containers created by the tool").isEmpty();
-        assertThat(docker.listVolumesCmd().exec().getVolumes().size()).as("anonymous volumes")
+        assertThat(
+                        docker.listContainersCmd()
+                                .withShowAll(true)
+                                .withLabelFilter(Map.of(DockerDatabaseRestorer.LABEL, "true"))
+                                .exec())
+                .as("containers created by the tool")
+                .isEmpty();
+        assertThat(docker.listVolumesCmd().exec().getVolumes().size())
+                .as("anonymous volumes")
                 .isLessThanOrEqualTo(volumesBefore);
         try (Stream<Path> s = Files.list(work)) {
             assertThat(s.toList()).as("temporary files").isEmpty();
@@ -176,7 +205,8 @@ class RestoreFlowIT {
         return t.checks().stream().filter(c -> c.status() == CheckStatus.PASSED).count();
     }
 
-    // ---- tests --------------------------------------------------------------------------------------
+    // ---- tests
+    // --------------------------------------------------------------------------------------
 
     @Test
     void healthyBackupRestoresIntoTwoVersionsAndPassesEveryCheck() throws Exception {
@@ -194,12 +224,17 @@ class RestoreFlowIT {
         assertThat(report.source().dumpFormat()).isEqualTo("CUSTOM");
         assertThat(report.source().dumpServerVersion()).startsWith("16.");
         assertThat(report.source().ageSeconds()).isLessThan(300);
-        assertThat(report.targets()).hasSize(2).allSatisfy(t -> {
-            assertThat(t.ok()).as(t.name() + ": " + t.checks()).isTrue();
-            assertThat(t.restoreMs()).isPositive();
-            assertThat(passed(t)).isEqualTo(8); // connectivity + 2 table-rows + freshness + sql + fk + idx + constr
-            assertThat(t.warnings()).isEmpty();
-        });
+        assertThat(report.targets())
+                .hasSize(2)
+                .allSatisfy(t -> {
+                    assertThat(t.ok()).as(t.name() + ": " + t.checks()).isTrue();
+                    assertThat(t.restoreMs()).isPositive();
+                    assertThat(passed(t))
+                            .isEqualTo(
+                                    8); // connectivity + 2 table-rows + freshness + sql + fk + idx
+                    // + constr
+                    assertThat(t.warnings()).isEmpty();
+                });
         assertThat(report.targets().get(0).serverVersion()).startsWith("16.");
         assertThat(report.targets().get(1).serverVersion()).startsWith("17.");
         assertThat(reports.resolve("latest.json")).exists();
@@ -286,31 +321,37 @@ class RestoreFlowIT {
         assertThat(report.status()).isEqualTo(RunStatus.FAILED);
         var target = report.targets().get(0);
         assertThat(target.failedChecks()).isEqualTo(2);
-        assertThat(target.checks()).anySatisfy(c -> {
-            assertThat(c.name()).isEqualTo("table-rows: patients");
-            assertThat(c.status()).isEqualTo(CheckStatus.FAILED);
-            assertThat(c.message()).contains("expected at least 100000");
-        });
-        assertThat(target.checks()).anySatisfy(c -> {
-            assertThat(c.name()).startsWith("sql: select count(*) from visits");
-            assertThat(c.status()).isEqualTo(CheckStatus.FAILED);
-        });
-        assertThat(target.checks()).filteredOn(c -> c.name().equals("foreign-keys"))
-                .singleElement().satisfies(c -> assertThat(c.status()).isEqualTo(CheckStatus.PASSED));
+        assertThat(target.checks())
+                .anySatisfy(c -> {
+                    assertThat(c.name()).isEqualTo("table-rows: patients");
+                    assertThat(c.status()).isEqualTo(CheckStatus.FAILED);
+                    assertThat(c.message()).contains("expected at least 100000");
+                });
+        assertThat(target.checks())
+                .anySatisfy(c -> {
+                    assertThat(c.name()).startsWith("sql: select count(*) from visits");
+                    assertThat(c.status()).isEqualTo(CheckStatus.FAILED);
+                });
+        assertThat(target.checks())
+                .filteredOn(c -> c.name().equals("foreign-keys"))
+                .singleElement()
+                .satisfies(c -> assertThat(c.status()).isEqualTo(CheckStatus.PASSED));
     }
 
     @Test
     void rowCountDropComparedToThePreviousRunIsDetected() throws Exception {
         dump16("db-latest.dump");
-        history.recordSuccess(Instant.now().minusSeconds(86400), Map.of("production", Map.of("patients", 5000L)));
+        history.recordSuccess(
+                Instant.now().minusSeconds(86400), Map.of("production", Map.of("patients", 5000L)));
 
         RunReport report = run(baseConfig());
 
         assertThat(report.status()).isEqualTo(RunStatus.FAILED);
-        assertThat(report.targets().get(0).checks()).anySatisfy(c -> {
-            assertThat(c.name()).isEqualTo("table-rows: patients");
-            assertThat(c.message()).contains("down 70.0%");
-        });
+        assertThat(report.targets().get(0).checks())
+                .anySatisfy(c -> {
+                    assertThat(c.name()).isEqualTo("table-rows: patients");
+                    assertThat(c.message()).contains("down 70.0%");
+                });
     }
 
     @Test
@@ -324,16 +365,20 @@ class RestoreFlowIT {
         cfg = baseConfig();
         cfg.put("pg-restore-check.checks[4].table", "does_not_exist");
         report = run(cfg);
-        assertThat(report.targets().get(0).checks()).anySatisfy(c -> assertThat(c.message())
-                .contains("does not exist"));
+        assertThat(report.targets().get(0).checks())
+                .anySatisfy(c -> assertThat(c.message()).contains("does not exist"));
     }
 
     @Test
     void staleContainersFromInterruptedRunsAreRemoved() throws Exception {
         dump16("db-latest.dump");
-        String leftover = docker.createContainerCmd(PG16).withName("pgrc-leftover-test")
-                .withLabels(Map.of(DockerDatabaseRestorer.LABEL, "true"))
-                .withEnv("POSTGRES_PASSWORD=x").exec().getId();
+        String leftover =
+                docker.createContainerCmd(PG16)
+                        .withName("pgrc-leftover-test")
+                        .withLabels(Map.of(DockerDatabaseRestorer.LABEL, "true"))
+                        .withEnv("POSTGRES_PASSWORD=x")
+                        .exec()
+                        .getId();
         assertThat(docker.inspectContainerCmd(leftover).exec()).isNotNull();
         Map<String, Object> cfg = baseConfig();
         cfg.put("pg-restore-check.docker.stale-container-age", "0s");

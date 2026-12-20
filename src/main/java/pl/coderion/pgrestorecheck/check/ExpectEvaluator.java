@@ -5,15 +5,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Evaluates expectations such as {@code "> 0"}, {@code ">= 10"}, {@code "= 0"}, {@code "!= 5"} or a bare value
- * ({@code "ok"} means equals). Numbers are compared numerically, everything else as text.
+ * Evaluates expectations such as {@code "> 0"}, {@code ">= 10"}, {@code "= 0"}, {@code "!= 5"} or a
+ * bare value ({@code "ok"} means equals). Numbers are compared numerically, everything else as
+ * text.
  */
 public final class ExpectEvaluator {
 
-    private static final Pattern EXPR = Pattern.compile("^\\s*(>=|<=|!=|<>|==|=|>|<)?\\s*(.*?)\\s*$");
+    private static final Pattern EXPR =
+            Pattern.compile("^\\s*(>=|<=|!=|<>|==|=|>|<)?\\s*(.*?)\\s*$");
 
-    private ExpectEvaluator() {
-    }
+    private ExpectEvaluator() {}
 
     public static boolean matches(String expect, String actual) {
         Matcher m = EXPR.matcher(expect == null ? "" : expect);
@@ -43,17 +44,24 @@ public final class ExpectEvaluator {
         if (op.equals("!=") || op.equals("<>")) {
             return !textEquals(expected, value);
         }
-        throw new IllegalArgumentException("Operator '" + op + "' needs numeric values, got expectation '"
-                + expect + "' and result '" + actual + "'");
+        throw new IllegalArgumentException(
+                "Operator '"
+                        + op
+                        + "' needs numeric values, got expectation '"
+                        + expect
+                        + "' and result '"
+                        + actual
+                        + "'");
     }
 
     private static boolean textEquals(String expected, String actual) {
         // Postgres renders booleans as t/f through some drivers
-        String a = switch (actual) {
-            case "t" -> "true";
-            case "f" -> "false";
-            default -> actual;
-        };
+        String a =
+                switch (actual) {
+                    case "t" -> "true";
+                    case "f" -> "false";
+                    default -> actual;
+                };
         return expected.equalsIgnoreCase("true") || expected.equalsIgnoreCase("false")
                 ? expected.equalsIgnoreCase(a)
                 : expected.equals(actual);

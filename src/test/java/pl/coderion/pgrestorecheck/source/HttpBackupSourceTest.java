@@ -37,17 +37,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class HttpBackupSourceTest {
 
     private static final String TOKEN = "s3cr3t-token-value";
-    private static final byte[] DATA = "PGDMP-fake-backup-content".repeat(20).getBytes(StandardCharsets.UTF_8);
-    private static final Function<String, String> ENV = name -> "BACKUP_TOKEN".equals(name) ? "Bearer " + TOKEN : null;
+    private static final byte[] DATA =
+            "PGDMP-fake-backup-content".repeat(20).getBytes(StandardCharsets.UTF_8);
+    private static final Function<String, String> ENV =
+            name -> "BACKUP_TOKEN".equals(name) ? "Bearer " + TOKEN : null;
 
-    @TempDir
-    Path work;
+    @TempDir Path work;
 
     private HttpBackupSource source(String url, Map<String, Object> extra) {
         return source(url, extra, ENV, Clock.systemUTC());
     }
 
-    private HttpBackupSource source(String url, Map<String, Object> extra, Function<String, String> env, Clock clock) {
+    private HttpBackupSource source(
+            String url, Map<String, Object> extra, Function<String, String> env, Clock clock) {
         Map<String, Object> p = new HashMap<>();
         p.put("pg-restore-check.source.type", "http");
         p.put("pg-restore-check.source.url", url);
@@ -70,9 +72,17 @@ class HttpBackupSourceTest {
 
     @Test
     void downloadsWithAuthHeaderAndReadsLastModified(WireMockRuntimeInfo wm) throws Exception {
-        wm.getWireMock().register(get("/db.dump").withHeader("Authorization", equalTo("Bearer " + TOKEN))
-                .willReturn(aResponse().withStatus(200).withBody(DATA)
-                        .withHeader("Last-Modified", "Wed, 21 Oct 2026 07:28:00 GMT")));
+        wm.getWireMock()
+                .register(
+                        get("/db.dump")
+                                .withHeader("Authorization", equalTo("Bearer " + TOKEN))
+                                .willReturn(
+                                        aResponse()
+                                                .withStatus(200)
+                                                .withBody(DATA)
+                                                .withHeader(
+                                                        "Last-Modified",
+                                                        "Wed, 21 Oct 2026 07:28:00 GMT")));
 
         Path file;
         try (BackupHandle h = source(url(wm, "/db.dump"), Map.of()).fetch()) {
@@ -80,7 +90,8 @@ class HttpBackupSourceTest {
             assertThat(Files.readAllBytes(file)).isEqualTo(DATA);
             assertThat(h.metadata().name()).isEqualTo("db.dump");
             assertThat(h.metadata().sizeBytes()).isEqualTo(DATA.length);
-            assertThat(h.metadata().lastModified()).isEqualTo(Instant.parse("2026-10-21T07:28:00Z"));
+            assertThat(h.metadata().lastModified())
+                    .isEqualTo(Instant.parse("2026-10-21T07:28:00Z"));
             if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
                 assertThat(Files.getPosixFilePermissions(file)).hasSize(2); // rw-------
             }
@@ -90,17 +101,23 @@ class HttpBackupSourceTest {
     }
 
     @Test
-    void authenticationFailuresAreReportedWithoutLeakingSecrets(WireMockRuntimeInfo wm) throws Exception {
-        wm.getWireMock().register(get(urlPathEqualTo("/u")).willReturn(aResponse().withStatus(401)));
-        wm.getWireMock().register(get(urlPathEqualTo("/f")).willReturn(aResponse().withStatus(403)));
+    void authenticationFailuresAreReportedWithoutLeakingSecrets(WireMockRuntimeInfo wm)
+            throws Exception {
+        wm.getWireMock()
+                .register(get(urlPathEqualTo("/u")).willReturn(aResponse().withStatus(401)));
+        wm.getWireMock()
+                .register(get(urlPathEqualTo("/f")).willReturn(aResponse().withStatus(403)));
 
         assertThatThrownBy(() -> source(url(wm, "/u"), Map.of()).fetch())
                 .isInstanceOf(BackupSourceException.class)
-                .hasMessageContaining("HTTP 401").hasMessageNotContaining(TOKEN);
-        assertThatThrownBy(() -> source(url(wm, "/f?X-Amz-Signature=abc123supersecret"), Map.of()).fetch())
+                .hasMessageContaining("HTTP 401")
+                .hasMessageNotContaining(TOKEN);
+        assertThatThrownBy(() ->
+                        source(url(wm, "/f?X-Amz-Signature=abc123supersecret"), Map.of()).fetch())
                 .isInstanceOf(BackupSourceException.class)
                 .hasMessageContaining("HTTP 403")
-                .hasMessageNotContaining("abc123supersecret").hasMessageNotContaining(TOKEN);
+                .hasMessageNotContaining("abc123supersecret")
+                .hasMessageNotContaining(TOKEN);
         assertWorkDirEmpty();
     }
 
@@ -108,26 +125,44 @@ class HttpBackupSourceTest {
     void notFound(WireMockRuntimeInfo wm) throws Exception {
         wm.getWireMock().register(get("/missing.dump").willReturn(aResponse().withStatus(404)));
         assertThatThrownBy(() -> source(url(wm, "/missing.dump"), Map.of()).fetch())
-                .isInstanceOf(BackupSourceException.class).hasMessageContaining("404");
+                .isInstanceOf(BackupSourceException.class)
+                .hasMessageContaining("404");
         assertWorkDirEmpty();
     }
 
     @Test
     void timeoutWaitingForTheServer(WireMockRuntimeInfo wm) throws Exception {
-        wm.getWireMock().register(get("/slow.dump")
-                .willReturn(aResponse().withStatus(200).withBody(DATA).withFixedDelay(3000)));
-        assertThatThrownBy(() -> source(url(wm, "/slow.dump"),
-                Map.of("pg-restore-check.source.response-timeout", "500ms")).fetch())
-                .isInstanceOf(BackupSourceException.class).hasMessageContaining("Timeout");
+        wm.getWireMock()
+                .register(
+                        get("/slow.dump")
+                                .willReturn(
+                                        aResponse()
+                                                .withStatus(200)
+                                                .withBody(DATA)
+                                                .withFixedDelay(3000)));
+        assertThatThrownBy(() ->
+                        source(
+                                        url(wm, "/slow.dump"),
+                                        Map.of("pg-restore-check.source.response-timeout", "500ms"))
+                                .fetch())
+                .isInstanceOf(BackupSourceException.class)
+                .hasMessageContaining("Timeout");
         assertWorkDirEmpty();
     }
 
     @Test
     void sizeLimitIsEnforcedFromContentLength(WireMockRuntimeInfo wm) throws Exception {
-        wm.getWireMock().register(get("/big.dump").willReturn(aResponse().withStatus(200).withBody(new byte[4096])));
-        assertThatThrownBy(() -> source(url(wm, "/big.dump"),
-                Map.of("pg-restore-check.source.max-size", "1KB")).fetch())
-                .isInstanceOf(BackupSourceException.class).hasMessageContaining("max-size");
+        wm.getWireMock()
+                .register(
+                        get("/big.dump")
+                                .willReturn(aResponse().withStatus(200).withBody(new byte[4096])));
+        assertThatThrownBy(() ->
+                        source(
+                                        url(wm, "/big.dump"),
+                                        Map.of("pg-restore-check.source.max-size", "1KB"))
+                                .fetch())
+                .isInstanceOf(BackupSourceException.class)
+                .hasMessageContaining("max-size");
         assertWorkDirEmpty();
     }
 
@@ -135,81 +170,142 @@ class HttpBackupSourceTest {
     void sizeLimitIsEnforcedWhileStreaming() throws Exception {
         // no Content-Length (chunked): only the streaming counter can stop this
         try (RawServer server = new RawServer(RawServer.Mode.CHUNKED_ENDLESS)) {
-            assertThatThrownBy(() -> source("http://localhost:" + server.port() + "/x.dump",
-                    Map.of("pg-restore-check.source.max-size", "10KB")).fetch())
-                    .isInstanceOf(BackupSourceException.class).hasMessageContaining("max-size");
+            assertThatThrownBy(() ->
+                            source(
+                                            "http://localhost:" + server.port() + "/x.dump",
+                                            Map.of("pg-restore-check.source.max-size", "10KB"))
+                                    .fetch())
+                    .isInstanceOf(BackupSourceException.class)
+                    .hasMessageContaining("max-size");
         }
         assertWorkDirEmpty();
     }
 
     @Test
     void httpsIsRequiredByDefault(WireMockRuntimeInfo wm) throws Exception {
-        assertThatThrownBy(() -> source(url(wm, "/db.dump"),
-                Map.of("pg-restore-check.source.allow-insecure-http", "false")).fetch())
-                .isInstanceOf(BackupSourceException.class).hasMessageContaining("HTTPS is required");
-        assertThat(wm.getWireMock().find(getRequestedFor(urlEqualTo("/db.dump")))).isEmpty(); // nothing was sent
+        assertThatThrownBy(() ->
+                        source(
+                                        url(wm, "/db.dump"),
+                                        Map.of(
+                                                "pg-restore-check.source.allow-insecure-http",
+                                                "false"))
+                                .fetch())
+                .isInstanceOf(BackupSourceException.class)
+                .hasMessageContaining("HTTPS is required");
+        assertThat(wm.getWireMock().find(getRequestedFor(urlEqualTo("/db.dump"))))
+                .isEmpty(); // nothing was sent
         assertWorkDirEmpty();
     }
 
     @Test
     void missingTokenVariableIsReportedByName(WireMockRuntimeInfo wm) {
-        assertThatThrownBy(() -> source(url(wm, "/db.dump"), Map.of(), name -> null, Clock.systemUTC()).fetch())
-                .isInstanceOf(BackupSourceException.class).hasMessageContaining("BACKUP_TOKEN");
+        assertThatThrownBy(() ->
+                        source(url(wm, "/db.dump"), Map.of(), name -> null, Clock.systemUTC())
+                                .fetch())
+                .isInstanceOf(BackupSourceException.class)
+                .hasMessageContaining("BACKUP_TOKEN");
     }
 
     @Test
-    void datePlaceholderFallsBackToYesterdayAndDatesTheBackupFromItsName(WireMockRuntimeInfo wm) throws Exception {
-        wm.getWireMock().register(get("/db-2026-03-10.dump").willReturn(aResponse().withStatus(404)));
-        wm.getWireMock().register(get("/db-2026-03-09.dump").willReturn(aResponse().withStatus(200).withBody(DATA)));
+    void datePlaceholderFallsBackToYesterdayAndDatesTheBackupFromItsName(WireMockRuntimeInfo wm)
+            throws Exception {
+        wm.getWireMock()
+                .register(get("/db-2026-03-10.dump").willReturn(aResponse().withStatus(404)));
+        wm.getWireMock()
+                .register(
+                        get("/db-2026-03-09.dump")
+                                .willReturn(aResponse().withStatus(200).withBody(DATA)));
         Clock clock = Clock.fixed(Instant.parse("2026-03-10T02:00:00Z"), ZoneOffset.UTC);
 
         try (BackupHandle h = source(url(wm, "/db-{date}.dump"), Map.of(), ENV, clock).fetch()) {
             assertThat(h.metadata().name()).isEqualTo("db-2026-03-09.dump");
-            assertThat(h.metadata().lastModified()).isEqualTo(Instant.parse("2026-03-09T00:00:00Z"));
+            assertThat(h.metadata().lastModified())
+                    .isEqualTo(Instant.parse("2026-03-09T00:00:00Z"));
         }
     }
 
     @Test
-    void readsExpectedChecksumFromUrlAndSendsAuthOnlyToTheSameHost(WireMockRuntimeInfo wm) throws Exception {
+    void readsExpectedChecksumFromUrlAndSendsAuthOnlyToTheSameHost(WireMockRuntimeInfo wm)
+            throws Exception {
         String hex = ChecksumVerifierSha(DATA);
-        wm.getWireMock().register(get("/db.dump").willReturn(aResponse().withStatus(200).withBody(DATA)));
-        wm.getWireMock().register(get("/db.dump.sha256").withHeader("Authorization", equalTo("Bearer " + TOKEN))
-                .willReturn(aResponse().withStatus(200).withBody(hex + "  db.dump\n")));
+        wm.getWireMock()
+                .register(get("/db.dump").willReturn(aResponse().withStatus(200).withBody(DATA)));
+        wm.getWireMock()
+                .register(
+                        get("/db.dump.sha256")
+                                .withHeader("Authorization", equalTo("Bearer " + TOKEN))
+                                .willReturn(
+                                        aResponse().withStatus(200).withBody(hex + "  db.dump\n")));
 
-        try (BackupHandle h = source(url(wm, "/db.dump"),
-                Map.of("pg-restore-check.source.checksum-url", url(wm, "/db.dump.sha256"))).fetch()) {
+        try (BackupHandle h =
+                source(
+                                url(wm, "/db.dump"),
+                                Map.of(
+                                        "pg-restore-check.source.checksum-url",
+                                        url(wm, "/db.dump.sha256")))
+                        .fetch()) {
             assertThat(h.metadata().expectedSha256()).isEqualTo(hex);
         }
-        try (BackupHandle h = source(url(wm, "/db.dump"),
-                Map.of("pg-restore-check.source.checksum-suffix", ".sha256")).fetch()) {
+        try (BackupHandle h =
+                source(
+                                url(wm, "/db.dump"),
+                                Map.of("pg-restore-check.source.checksum-suffix", ".sha256"))
+                        .fetch()) {
             assertThat(h.metadata().expectedSha256()).isEqualTo(hex);
         }
     }
 
     @Test
     void redirectsKeepHttpsRulesAndDropAuthOnOtherOrigins(WireMockRuntimeInfo wm) throws Exception {
-        // the "other origin" is the same WireMock server addressed through 127.0.0.1 instead of localhost
-        wm.getWireMock().register(get("/start.dump").willReturn(aResponse().withStatus(302)
-                .withHeader("Location", "http://127.0.0.1:" + wm.getHttpPort() + "/final.dump")));
-        wm.getWireMock().register(get("/final.dump").withHeader("Authorization", absent())
-                .willReturn(aResponse().withStatus(200).withBody(DATA)));
+        // the "other origin" is the same WireMock server addressed through 127.0.0.1 instead of
+        // localhost
+        wm.getWireMock()
+                .register(
+                        get("/start.dump")
+                                .willReturn(
+                                        aResponse()
+                                                .withStatus(302)
+                                                .withHeader(
+                                                        "Location",
+                                                        "http://127.0.0.1:"
+                                                                + wm.getHttpPort()
+                                                                + "/final.dump")));
+        wm.getWireMock()
+                .register(
+                        get("/final.dump")
+                                .withHeader("Authorization", absent())
+                                .willReturn(aResponse().withStatus(200).withBody(DATA)));
 
         try (BackupHandle h = source(url(wm, "/start.dump"), Map.of()).fetch()) {
             assertThat(h.metadata().sizeBytes()).isEqualTo(DATA.length);
         }
-        wm.getWireMock().register(get("/https-only.dump").willReturn(aResponse().withStatus(302)
-                .withHeader("Location", "ftp://example.com/x")));
-        assertThatThrownBy(() -> source(url(wm, "/https-only.dump"),
-                Map.of("pg-restore-check.source.allow-insecure-http", "false",
-                        "pg-restore-check.source.url", url(wm, "/https-only.dump"))).fetch())
+        wm.getWireMock()
+                .register(
+                        get("/https-only.dump")
+                                .willReturn(
+                                        aResponse()
+                                                .withStatus(302)
+                                                .withHeader("Location", "ftp://example.com/x")));
+        assertThatThrownBy(() ->
+                        source(
+                                        url(wm, "/https-only.dump"),
+                                        Map.of(
+                                                "pg-restore-check.source.allow-insecure-http",
+                                                "false",
+                                                "pg-restore-check.source.url",
+                                                url(wm, "/https-only.dump")))
+                                .fetch())
                 .isInstanceOf(BackupSourceException.class);
     }
 
     @Test
     void resumesInterruptedDownloadWithRange() throws Exception {
         try (RawServer server = new RawServer(RawServer.Mode.RESUMABLE)) {
-            try (BackupHandle h = source("http://localhost:" + server.port() + "/r.dump",
-                    Map.of("pg-restore-check.source.max-retries", "2")).fetch()) {
+            try (BackupHandle h =
+                    source(
+                                    "http://localhost:" + server.port() + "/r.dump",
+                                    Map.of("pg-restore-check.source.max-retries", "2"))
+                            .fetch()) {
                 assertThat(Files.readAllBytes(h.file())).isEqualTo(RawServer.PAYLOAD);
             }
             assertThat(server.rangeHeaders()).hasSize(2);
@@ -222,8 +318,11 @@ class HttpBackupSourceTest {
     @Test
     void restartsFromScratchWhenTheServerIgnoresRange() throws Exception {
         try (RawServer server = new RawServer(RawServer.Mode.NO_RANGE_SUPPORT)) {
-            try (BackupHandle h = source("http://localhost:" + server.port() + "/r.dump",
-                    Map.of("pg-restore-check.source.max-retries", "2")).fetch()) {
+            try (BackupHandle h =
+                    source(
+                                    "http://localhost:" + server.port() + "/r.dump",
+                                    Map.of("pg-restore-check.source.max-retries", "2"))
+                            .fetch()) {
                 assertThat(Files.readAllBytes(h.file())).isEqualTo(RawServer.PAYLOAD);
             }
         }
@@ -232,9 +331,13 @@ class HttpBackupSourceTest {
     @Test
     void failsAfterRetriesAreExhausted() throws Exception {
         try (RawServer server = new RawServer(RawServer.Mode.ALWAYS_TRUNCATED)) {
-            assertThatThrownBy(() -> source("http://localhost:" + server.port() + "/r.dump",
-                    Map.of("pg-restore-check.source.max-retries", "1")).fetch())
-                    .isInstanceOf(BackupSourceException.class).hasMessageContaining("failed after 2 attempt");
+            assertThatThrownBy(() ->
+                            source(
+                                            "http://localhost:" + server.port() + "/r.dump",
+                                            Map.of("pg-restore-check.source.max-retries", "1"))
+                                    .fetch())
+                    .isInstanceOf(BackupSourceException.class)
+                    .hasMessageContaining("failed after 2 attempt");
         }
         assertWorkDirEmpty();
     }
@@ -244,9 +347,17 @@ class HttpBackupSourceTest {
         return java.util.HexFormat.of().formatHex(md.digest(data));
     }
 
-    /** Minimal HTTP/1.1 server that can cut a response short, which WireMock cannot do deterministically. */
+    /**
+     * Minimal HTTP/1.1 server that can cut a response short, which WireMock cannot do
+     * deterministically.
+     */
     static final class RawServer implements AutoCloseable {
-        enum Mode { RESUMABLE, NO_RANGE_SUPPORT, ALWAYS_TRUNCATED, CHUNKED_ENDLESS }
+        enum Mode {
+            RESUMABLE,
+            NO_RANGE_SUPPORT,
+            ALWAYS_TRUNCATED,
+            CHUNKED_ENDLESS
+        }
 
         static final byte[] PAYLOAD = new byte[1000];
 
@@ -299,7 +410,9 @@ class HttpBackupSourceTest {
             ranges.add(range);
             var out = s.getOutputStream();
             if (mode == Mode.CHUNKED_ENDLESS) {
-                out.write(("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n").getBytes());
+                out.write(
+                        ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+                                .getBytes());
                 byte[] chunk = new byte[8192];
                 for (int i = 0; i < 100; i++) {
                     out.write((Integer.toHexString(chunk.length) + "\r\n").getBytes());
@@ -311,18 +424,24 @@ class HttpBackupSourceTest {
             }
             boolean first = ranges.size() == 1;
             if (mode == Mode.ALWAYS_TRUNCATED || (first && mode != Mode.CHUNKED_ENDLESS)) {
-                out.write(("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\n"
-                        + "Connection: close\r\n\r\n").getBytes());
+                out.write(
+                        ("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\n"
+                                        + "Connection: close\r\n\r\n")
+                                .getBytes());
                 out.write(PAYLOAD, 0, 400);
                 out.flush();
                 return; // closing the socket early = truncated body
             }
             if (mode == Mode.RESUMABLE && range != null) {
-                out.write(("HTTP/1.1 206 Partial Content\r\nContent-Length: 600\r\n"
-                        + "Content-Range: bytes 400-999/1000\r\nConnection: close\r\n\r\n").getBytes());
+                out.write(
+                        ("HTTP/1.1 206 Partial Content\r\nContent-Length: 600\r\n"
+                                        + "Content-Range: bytes 400-999/1000\r\nConnection: close\r\n\r\n")
+                                .getBytes());
                 out.write(PAYLOAD, 400, 600);
             } else {
-                out.write(("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n").getBytes());
+                out.write(
+                        ("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n")
+                                .getBytes());
                 out.write(PAYLOAD);
             }
             out.flush();

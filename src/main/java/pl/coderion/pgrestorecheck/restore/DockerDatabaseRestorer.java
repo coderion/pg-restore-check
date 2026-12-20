@@ -45,12 +45,14 @@ import pl.coderion.pgrestorecheck.source.BackupHandle;
  * Restores a backup inside a throwaway Postgres container.
  *
  * <p>Design notes:
+ *
  * <ul>
- *   <li>{@code pg_restore}/{@code psql} run <em>inside</em> the container, so client and server versions match.</li>
- *   <li>The backup file is bind-mounted read-only; it is never copied into memory.</li>
+ *   <li>{@code pg_restore}/{@code psql} run <em>inside</em> the container, so client and server
+ *       versions match.
+ *   <li>The backup file is bind-mounted read-only; it is never copied into memory.
  *   <li>The database password is random and never logged; the port is only published on 127.0.0.1
- *       (or the container IP is used when this tool itself runs in Docker).</li>
- *   <li>Containers carry labels so that leftovers of crashed runs can be found and removed.</li>
+ *       (or the container IP is used when this tool itself runs in Docker).
+ *   <li>Containers carry labels so that leftovers of crashed runs can be found and removed.
  * </ul>
  */
 public class DockerDatabaseRestorer implements DatabaseRestorer {
@@ -79,8 +81,11 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         try {
             docker.pingCmd().exec();
         } catch (Exception e) {
-            throw new EnvironmentException("Docker is not reachable: " + e.getMessage()
-                    + " (check DOCKER_HOST or the Docker socket mount)", e);
+            throw new EnvironmentException(
+                    "Docker is not reachable: "
+                            + e.getMessage()
+                            + " (check DOCKER_HOST or the Docker socket mount)",
+                    e);
         }
     }
 
@@ -88,15 +93,20 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     public int cleanupStale() {
         int removed = 0;
         try {
-            List<Container> stale = docker.listContainersCmd().withShowAll(true)
-                    .withLabelFilter(Map.of(LABEL, "true")).exec();
+            List<Container> stale =
+                    docker.listContainersCmd()
+                            .withShowAll(true)
+                            .withLabelFilter(Map.of(LABEL, "true"))
+                            .exec();
             Instant cutoff = Instant.now().minus(cfg.staleContainerAge());
             for (Container c : stale) {
                 if (activeContainers.contains(c.getId())) {
                     continue;
                 }
                 if (Instant.ofEpochSecond(c.getCreated()).isBefore(cutoff)) {
-                    log.warn("Removing stale container {} left by an interrupted run", c.getId().substring(0, 12));
+                    log.warn(
+                            "Removing stale container {} left by an interrupted run",
+                            c.getId().substring(0, 12));
                     removeContainer(c.getId());
                     removed++;
                 }
@@ -115,7 +125,8 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     }
 
     @Override
-    public RestoredDatabase restore(Target target, BackupHandle backup, DumpInfo dump, String runId) {
+    public RestoredDatabase restore(
+            Target target, BackupHandle backup, DumpInfo dump, String runId) {
         List<String> warnings = new ArrayList<>();
         String password = randomPassword();
         long startedAt = System.nanoTime();
@@ -124,8 +135,9 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         try {
             pullIfMissing(target.image());
             if (dump.format() == Format.GZIP) {
-                throw new RestoreException("Compressed (gzip) dumps are not supported yet; "
-                        + "use pg_dump -Fc (custom format) or an uncompressed plain SQL dump");
+                throw new RestoreException(
+                        "Compressed (gzip) dumps are not supported yet; "
+                                + "use pg_dump -Fc (custom format) or an uncompressed plain SQL dump");
             }
             boolean publish = !useContainerIp();
             containerId = createContainer(target, backup.file(), password, runId, publish);
@@ -135,33 +147,67 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             waitUntilReady(containerId, password, target.startupTimeout());
             serverVersion = queryScalar(containerId, password, "show server_version");
             Integer targetMajor = parseMajor(serverVersion);
-            if (dump.sourceMajor() != null && targetMajor != null && dump.sourceMajor() > targetMajor) {
-                warnings.add("Dump was created by PostgreSQL " + dump.sourceMajor() + " which is newer than the target "
-                        + targetMajor + "; a logical dump cannot be restored on an older server");
+            if (dump.sourceMajor() != null
+                    && targetMajor != null
+                    && dump.sourceMajor() > targetMajor) {
+                warnings.add(
+                        "Dump was created by PostgreSQL "
+                                + dump.sourceMajor()
+                                + " which is newer than the target "
+                                + targetMajor
+                                + "; a logical dump cannot be restored on an older server");
             }
             for (String ext : target.extensions()) {
-                ExecResult r = exec(containerId, password, Duration.ofMinutes(2), psql("-c",
-                        "CREATE EXTENSION IF NOT EXISTS \"" + ext + "\""));
+                ExecResult r =
+                        exec(
+                                containerId,
+                                password,
+                                Duration.ofMinutes(2),
+                                psql("-c", "CREATE EXTENSION IF NOT EXISTS \"" + ext + "\""));
                 if (r.exitCode() != 0) {
-                    throw new RestoreException("Could not enable extension '" + ext + "': " + r.errorSummary(),
-                            0, serverVersion, warnings, null);
+                    throw new RestoreException(
+                            "Could not enable extension '" + ext + "': " + r.errorSummary(),
+                            0,
+                            serverVersion,
+                            warnings,
+                            null);
                 }
             }
             long startupMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
 
             long restoreStart = System.nanoTime();
-            ExecResult result = exec(containerId, password, target.restoreTimeout(), restoreCommand(target, dump));
+            ExecResult result =
+                    exec(
+                            containerId,
+                            password,
+                            target.restoreTimeout(),
+                            restoreCommand(target, dump));
             long restoreMillis = Duration.ofNanos(System.nanoTime() - restoreStart).toMillis();
             if (result.exitCode() != 0) {
-                throw new RestoreException("Restore failed (exit code " + result.exitCode() + "): "
-                        + result.errorSummary(), restoreMillis, serverVersion, warnings, null);
+                throw new RestoreException(
+                        "Restore failed (exit code "
+                                + result.exitCode()
+                                + "): "
+                                + result.errorSummary(),
+                        restoreMillis,
+                        serverVersion,
+                        warnings,
+                        null);
             }
             String url = jdbcUrl(containerId, publish);
             String id = containerId;
-            return new RestoredDatabase(url, USER, password, () -> {
-                activeContainers.remove(id);
-                removeContainer(id);
-            }, startupMillis, restoreMillis, serverVersion, warnings);
+            return new RestoredDatabase(
+                    url,
+                    USER,
+                    password,
+                    () -> {
+                        activeContainers.remove(id);
+                        removeContainer(id);
+                    },
+                    startupMillis,
+                    restoreMillis,
+                    serverVersion,
+                    warnings);
         } catch (RestoreException e) {
             cleanupAfterFailure(containerId);
             throw e;
@@ -173,30 +219,53 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
     // ---- container lifecycle ------------------------------------------------------------------
 
-    private String createContainer(Target target, Path backupFile, String password, String runId, boolean publish) {
-        List<String> cmd = new ArrayList<>(List.of("postgres",
-                "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"));
+    private String createContainer(
+            Target target, Path backupFile, String password, String runId, boolean publish) {
+        List<String> cmd =
+                new ArrayList<>(
+                        List.of(
+                                "postgres",
+                                "-c",
+                                "fsync=off",
+                                "-c",
+                                "synchronous_commit=off",
+                                "-c",
+                                "full_page_writes=off"));
         cmd.addAll(target.serverArgs());
 
-        List<String> env = new ArrayList<>(List.of("POSTGRES_PASSWORD=" + password, "POSTGRES_DB=" + DB));
+        List<String> env =
+                new ArrayList<>(List.of("POSTGRES_PASSWORD=" + password, "POSTGRES_DB=" + DB));
         if (target.initdbArgs() != null && !target.initdbArgs().isBlank()) {
             env.add("POSTGRES_INITDB_ARGS=" + target.initdbArgs());
         }
 
-        HostConfig host = HostConfig.newHostConfig()
-                .withBinds(new Bind(backupFile.toAbsolutePath().toString(), new Volume(BACKUP_PATH), AccessMode.ro));
+        HostConfig host =
+                HostConfig.newHostConfig()
+                        .withBinds(
+                                new Bind(
+                                        backupFile.toAbsolutePath().toString(),
+                                        new Volume(BACKUP_PATH),
+                                        AccessMode.ro));
         ExposedPort pg = ExposedPort.tcp(5432);
         if (publish) {
             host.withPortBindings(new PortBinding(Ports.Binding.bindIp("127.0.0.1"), pg));
         }
 
-        CreateContainerCmd create = docker.createContainerCmd(target.image())
-                .withName("pgrc-" + runId + "-" + sanitize(target.name()))
-                .withLabels(Map.of(LABEL, "true", LABEL_RUN, runId, LABEL_TARGET, target.name()))
-                .withEnv(env)
-                .withCmd(cmd)
-                .withExposedPorts(pg)
-                .withHostConfig(host);
+        CreateContainerCmd create =
+                docker.createContainerCmd(target.image())
+                        .withName("pgrc-" + runId + "-" + sanitize(target.name()))
+                        .withLabels(
+                                Map.of(
+                                        LABEL,
+                                        "true",
+                                        LABEL_RUN,
+                                        runId,
+                                        LABEL_TARGET,
+                                        target.name()))
+                        .withEnv(env)
+                        .withCmd(cmd)
+                        .withExposedPorts(pg)
+                        .withHostConfig(host);
         return create.exec().getId();
     }
 
@@ -213,7 +282,10 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         } catch (NotFoundException e) {
             // already gone
         } catch (RuntimeException e) {
-            log.warn("Could not remove container {}: {}", id.substring(0, Math.min(12, id.length())), e.getMessage());
+            log.warn(
+                    "Could not remove container {}: {}",
+                    id.substring(0, Math.min(12, id.length())),
+                    e.getMessage());
         }
     }
 
@@ -224,39 +296,60 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         } catch (NotFoundException e) {
             log.info("Pulling image {}", image);
         }
-        boolean done = docker.pullImageCmd(image)
-                .exec(new ResultCallback.Adapter<PullResponseItem>())
-                .awaitCompletion(cfg.pullTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        boolean done =
+                docker.pullImageCmd(image)
+                        .exec(new ResultCallback.Adapter<PullResponseItem>())
+                        .awaitCompletion(cfg.pullTimeout().toMillis(), TimeUnit.MILLISECONDS);
         if (!done) {
             throw new RestoreException("Pulling image " + image + " timed out");
         }
         try {
             docker.inspectImageCmd(image).exec();
         } catch (NotFoundException e) {
-            throw new RestoreException("Image " + image + " could not be pulled (does the tag exist?)");
+            throw new RestoreException(
+                    "Image " + image + " could not be pulled (does the tag exist?)");
         }
     }
 
-    // ---- readiness and connection ----------------------------------------------------------------
+    // ---- readiness and connection
+    // ----------------------------------------------------------------
 
-    private void waitUntilReady(String containerId, String password, Duration timeout) throws InterruptedException {
+    private void waitUntilReady(String containerId, String password, Duration timeout)
+            throws InterruptedException {
         long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
             InspectContainerResponse info = docker.inspectContainerCmd(containerId).exec();
             if (!Boolean.TRUE.equals(info.getState().getRunning())) {
-                throw new RestoreException("Container exited during startup: " + logTail(containerId));
+                throw new RestoreException(
+                        "Container exited during startup: " + logTail(containerId));
             }
-            ExecResult r = exec(containerId, password, Duration.ofSeconds(15),
-                    "pg_isready", "-h", "127.0.0.1", "-U", USER, "-d", DB);
+            ExecResult r =
+                    exec(
+                            containerId,
+                            password,
+                            Duration.ofSeconds(15),
+                            "pg_isready",
+                            "-h",
+                            "127.0.0.1",
+                            "-U",
+                            USER,
+                            "-d",
+                            DB);
             if (r.exitCode() == 0) {
-                ExecResult q = exec(containerId, password, Duration.ofSeconds(15), psql("-tAc", "select 1"));
+                ExecResult q =
+                        exec(
+                                containerId,
+                                password,
+                                Duration.ofSeconds(15),
+                                psql("-tAc", "select 1"));
                 if (q.exitCode() == 0) {
                     return;
                 }
             }
             Thread.sleep(500);
         }
-        throw new RestoreException("Postgres did not become ready within " + timeout + ": " + logTail(containerId));
+        throw new RestoreException(
+                "Postgres did not become ready within " + timeout + ": " + logTail(containerId));
     }
 
     private String queryScalar(String containerId, String password, String sql) {
@@ -278,7 +371,8 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     private String jdbcUrl(String containerId, boolean published) {
         InspectContainerResponse info = docker.inspectContainerCmd(containerId).exec();
         if (published) {
-            Ports.Binding[] bindings = info.getNetworkSettings().getPorts().getBindings().get(ExposedPort.tcp(5432));
+            Ports.Binding[] bindings =
+                    info.getNetworkSettings().getPorts().getBindings().get(ExposedPort.tcp(5432));
             if (bindings == null || bindings.length == 0) {
                 throw new RestoreException("Docker did not publish the Postgres port");
             }
@@ -286,8 +380,12 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         }
         String ip = info.getNetworkSettings().getIpAddress();
         if (ip == null || ip.isBlank()) {
-            ip = info.getNetworkSettings().getNetworks().values().stream()
-                    .map(n -> n.getIpAddress()).filter(a -> a != null && !a.isBlank()).findFirst().orElse(null);
+            ip =
+                    info.getNetworkSettings().getNetworks().values().stream()
+                            .map(n -> n.getIpAddress())
+                            .filter(a -> a != null && !a.isBlank())
+                            .findFirst()
+                            .orElse(null);
         }
         if (ip == null) {
             throw new RestoreException("Could not determine the container IP address");
@@ -295,11 +393,22 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         return "jdbc:postgresql://" + ip + ":5432/" + DB;
     }
 
-    // ---- commands ---------------------------------------------------------------------------------
+    // ---- commands
+    // ---------------------------------------------------------------------------------
 
     private static String[] psql(String... args) {
-        List<String> cmd = new ArrayList<>(List.of("psql", "-h", "127.0.0.1", "-U", USER, "-d", DB,
-                "-v", "ON_ERROR_STOP=1"));
+        List<String> cmd =
+                new ArrayList<>(
+                        List.of(
+                                "psql",
+                                "-h",
+                                "127.0.0.1",
+                                "-U",
+                                USER,
+                                "-d",
+                                DB,
+                                "-v",
+                                "ON_ERROR_STOP=1"));
         cmd.addAll(List.of(args));
         return cmd.toArray(String[]::new);
     }
@@ -307,12 +416,33 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     private static String[] restoreCommand(Target target, DumpInfo dump) {
         List<String> cmd = new ArrayList<>();
         if (dump.format() == Format.PLAIN) {
-            cmd.addAll(List.of("psql", "-h", "127.0.0.1", "-U", USER, "-d", DB, "-v", "ON_ERROR_STOP=1", "-q"));
+            cmd.addAll(
+                    List.of(
+                            "psql",
+                            "-h",
+                            "127.0.0.1",
+                            "-U",
+                            USER,
+                            "-d",
+                            DB,
+                            "-v",
+                            "ON_ERROR_STOP=1",
+                            "-q"));
             cmd.addAll(target.restoreArgs());
             cmd.addAll(List.of("-f", BACKUP_PATH));
         } else {
-            cmd.addAll(List.of("pg_restore", "-h", "127.0.0.1", "-U", USER, "-d", DB,
-                    "--no-owner", "--no-privileges", "--exit-on-error"));
+            cmd.addAll(
+                    List.of(
+                            "pg_restore",
+                            "-h",
+                            "127.0.0.1",
+                            "-U",
+                            USER,
+                            "-d",
+                            DB,
+                            "--no-owner",
+                            "--no-privileges",
+                            "--exit-on-error"));
             if (target.jobs() > 1) {
                 cmd.addAll(List.of("--jobs", String.valueOf(target.jobs())));
             }
@@ -331,21 +461,25 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
     private ExecResult exec(String containerId, String password, Duration timeout, String... cmd) {
         try {
-            String execId = docker.execCreateCmd(containerId)
-                    .withUser("root")
-                    .withAttachStdout(true)
-                    .withAttachStderr(true)
-                    .withEnv(List.of("PGPASSWORD=" + password))
-                    .withCmd(cmd)
-                    .exec().getId();
+            String execId =
+                    docker.execCreateCmd(containerId)
+                            .withUser("root")
+                            .withAttachStdout(true)
+                            .withAttachStderr(true)
+                            .withEnv(List.of("PGPASSWORD=" + password))
+                            .withCmd(cmd)
+                            .exec()
+                            .getId();
             Tail out = new Tail(8_000);
             Tail err = new Tail(8_000);
-            var callback = new ResultCallback.Adapter<Frame>() {
-                @Override
-                public void onNext(Frame frame) {
-                    (frame.getStreamType() == StreamType.STDERR ? err : out).append(frame.getPayload());
-                }
-            };
+            var callback =
+                    new ResultCallback.Adapter<Frame>() {
+                        @Override
+                        public void onNext(Frame frame) {
+                            (frame.getStreamType() == StreamType.STDERR ? err : out)
+                                    .append(frame.getPayload());
+                        }
+                    };
             docker.execStartCmd(execId).exec(callback);
             if (!callback.awaitCompletion(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 callback.close();
@@ -369,20 +503,26 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     private String logTail(String containerId) {
         try {
             Tail tail = new Tail(2_000);
-            docker.logContainerCmd(containerId).withStdOut(true).withStdErr(true).withTail(20)
-                    .exec(new ResultCallback.Adapter<Frame>() {
-                        @Override
-                        public void onNext(Frame f) {
-                            tail.append(f.getPayload());
-                        }
-                    }).awaitCompletion(10, TimeUnit.SECONDS);
+            docker.logContainerCmd(containerId)
+                    .withStdOut(true)
+                    .withStdErr(true)
+                    .withTail(20)
+                    .exec(
+                            new ResultCallback.Adapter<Frame>() {
+                                @Override
+                                public void onNext(Frame f) {
+                                    tail.append(f.getPayload());
+                                }
+                            })
+                    .awaitCompletion(10, TimeUnit.SECONDS);
             return tail.toString().trim();
         } catch (Exception e) {
             return "(logs unavailable)";
         }
     }
 
-    // ---- helpers ------------------------------------------------------------------------------------
+    // ---- helpers
+    // ------------------------------------------------------------------------------------
 
     private static Integer parseMajor(String version) {
         return DumpHeaderReader.majorOf(version);

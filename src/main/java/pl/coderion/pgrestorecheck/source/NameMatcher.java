@@ -9,8 +9,7 @@ import java.util.regex.Pattern;
 /** Matches file names against a glob ({@code *.dump}) or a regex ({@code regex:db-\d+\.dump}). */
 public final class NameMatcher {
 
-    private NameMatcher() {
-    }
+    private NameMatcher() {}
 
     public static Predicate<String> of(String pattern) {
         String p = (pattern == null || pattern.isBlank()) ? "*" : pattern;

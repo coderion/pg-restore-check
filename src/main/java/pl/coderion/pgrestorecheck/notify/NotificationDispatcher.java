@@ -8,7 +8,10 @@ import org.slf4j.LoggerFactory;
 import pl.coderion.pgrestorecheck.report.RunReport;
 import pl.coderion.pgrestorecheck.report.RunStatus;
 
-/** Calls every {@link Notifier}: always on failure, on success only when {@code notify.on-success} is set. */
+/**
+ * Calls every {@link Notifier}: always on failure, on success only when {@code notify.on-success}
+ * is set.
+ */
 public class NotificationDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationDispatcher.class);

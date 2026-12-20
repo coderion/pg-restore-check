@@ -20,9 +20,9 @@ import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 import pl.coderion.pgrestorecheck.util.TempFiles;
 
 /**
- * Newest object under a bucket prefix whose file name matches a glob/regex. Credentials come from the
- * standard AWS provider chain (environment variables, profile, instance role, ...). {@code endpoint}
- * allows S3-compatible stores such as MinIO.
+ * Newest object under a bucket prefix whose file name matches a glob/regex. Credentials come from
+ * the standard AWS provider chain (environment variables, profile, instance role, ...). {@code
+ * endpoint} allows S3-compatible stores such as MinIO.
  */
 public final class S3BackupSource implements BackupSource {
 
@@ -65,44 +65,88 @@ public final class S3BackupSource implements BackupSource {
         String suffix = cfg.checksumSuffix();
         S3Object newest;
         try {
-            newest = client.listObjectsV2Paginator(b -> b.bucket(cfg.bucket()).prefix(prefix)).contents().stream()
-                    .filter(o -> !o.key().endsWith("/"))
-                    .filter(o -> matcher.test(o.key().substring(o.key().lastIndexOf('/') + 1)))
-                    .filter(o -> suffix == null || suffix.isBlank() || !o.key().endsWith(suffix))
-                    .max(Comparator.comparing(S3Object::lastModified).thenComparing(S3Object::key))
-                    .orElseThrow(() -> new BackupSourceException("No object matching '" + cfg.pattern()
-                            + "' found in s3://" + cfg.bucket() + "/" + prefix));
+            newest =
+                    client
+                            .listObjectsV2Paginator(b -> b.bucket(cfg.bucket()).prefix(prefix))
+                            .contents()
+                            .stream()
+                            .filter(o -> !o.key().endsWith("/"))
+                            .filter(o ->
+                                    matcher.test(o.key().substring(o.key().lastIndexOf('/') + 1)))
+                            .filter(o ->
+                                    suffix == null || suffix.isBlank() || !o.key().endsWith(suffix))
+                            .max(
+                                    Comparator.comparing(S3Object::lastModified)
+                                            .thenComparing(S3Object::key))
+                            .orElseThrow(() ->
+                                    new BackupSourceException(
+                                            "No object matching '"
+                                                    + cfg.pattern()
+                                                    + "' found in s3://"
+                                                    + cfg.bucket()
+                                                    + "/"
+                                                    + prefix));
         } catch (S3Exception e) {
-            throw new BackupSourceException("Cannot list s3://" + cfg.bucket() + "/" + prefix + ": "
-                    + e.awsErrorDetails().errorCode() + " (HTTP " + e.statusCode() + ")", e);
+            throw new BackupSourceException(
+                    "Cannot list s3://"
+                            + cfg.bucket()
+                            + "/"
+                            + prefix
+                            + ": "
+                            + e.awsErrorDetails().errorCode()
+                            + " (HTTP "
+                            + e.statusCode()
+                            + ")",
+                    e);
         } catch (SdkException e) {
-            throw new BackupSourceException("Cannot list s3://" + cfg.bucket() + "/" + prefix + ": "
-                    + e.getClass().getSimpleName(), e);
+            throw new BackupSourceException(
+                    "Cannot list s3://"
+                            + cfg.bucket()
+                            + "/"
+                            + prefix
+                            + ": "
+                            + e.getClass().getSimpleName(),
+                    e);
         }
 
         Path dir = null;
         try {
             dir = TempFiles.createPrivateDir(workDir);
             Path file = dir.resolve("backup.dump");
-            client.getObject(GetObjectRequest.builder().bucket(cfg.bucket()).key(newest.key()).build(),
+            client.getObject(
+                    GetObjectRequest.builder().bucket(cfg.bucket()).key(newest.key()).build(),
                     ResponseTransformer.toFile(file));
             TempFiles.restrictToOwner(file);
             String key = newest.key();
-            String expected = ChecksumVerifier.resolveExpected(cfg,
-                    sfx -> client.getObjectAsBytes(b -> b.bucket(cfg.bucket()).key(key + sfx))
-                            .asString(StandardCharsets.UTF_8),
-                    Map.of());
-            return new BackupHandle(file,
-                    new BackupMetadata(key.substring(key.lastIndexOf('/') + 1), newest.size(),
-                            newest.lastModified(), expected),
+            String expected =
+                    ChecksumVerifier.resolveExpected(
+                            cfg,
+                            sfx ->
+                                    client.getObjectAsBytes(
+                                                    b -> b.bucket(cfg.bucket()).key(key + sfx))
+                                            .asString(StandardCharsets.UTF_8),
+                            Map.of());
+            return new BackupHandle(
+                    file,
+                    new BackupMetadata(
+                            key.substring(key.lastIndexOf('/') + 1),
+                            newest.size(),
+                            newest.lastModified(),
+                            expected),
                     dir);
         } catch (IOException | SdkException | BackupSourceException e) {
             TempFiles.deleteQuietly(dir);
             if (e instanceof BackupSourceException bse) {
                 throw bse;
             }
-            throw new BackupSourceException("Cannot download s3://" + cfg.bucket() + "/" + newest.key()
-                    + ": " + e.getClass().getSimpleName(), e);
+            throw new BackupSourceException(
+                    "Cannot download s3://"
+                            + cfg.bucket()
+                            + "/"
+                            + newest.key()
+                            + ": "
+                            + e.getClass().getSimpleName(),
+                    e);
         }
     }
 }

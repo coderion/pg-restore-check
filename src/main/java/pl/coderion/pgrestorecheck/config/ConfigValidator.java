@@ -19,8 +19,7 @@ public final class ConfigValidator {
 
     private static final Pattern EXTENSION = Pattern.compile("[A-Za-z0-9_\\-]+");
 
-    private ConfigValidator() {
-    }
+    private ConfigValidator() {}
 
     public static List<String> findProblems(RestoreCheckProperties p) {
         List<String> errors = new ArrayList<>();
@@ -41,7 +40,12 @@ public final class ConfigValidator {
             }
             for (String ext : t.extensions()) {
                 if (!EXTENSION.matcher(ext).matches()) {
-                    errors.add("targets[" + t.name() + "].extensions: invalid extension name '" + ext + "'");
+                    errors.add(
+                            "targets["
+                                    + t.name()
+                                    + "].extensions: invalid extension name '"
+                                    + ext
+                                    + "'");
                 }
             }
         }
@@ -50,7 +54,8 @@ public final class ConfigValidator {
         }
         if (p.mode() == Mode.SCHEDULED
                 && (p.schedule() == null || !CronExpression.isValidExpression(p.schedule()))) {
-            errors.add("schedule: a valid Spring cron expression (6 fields) is required in scheduled mode");
+            errors.add(
+                    "schedule: a valid Spring cron expression (6 fields) is required in scheduled mode");
         }
         return errors;
     }
@@ -58,7 +63,8 @@ public final class ConfigValidator {
     public static void validate(RestoreCheckProperties p) {
         List<String> problems = findProblems(p);
         if (!problems.isEmpty()) {
-            throw new ConfigurationException("Invalid configuration:\n - " + String.join("\n - ", problems));
+            throw new ConfigurationException(
+                    "Invalid configuration:\n - " + String.join("\n - ", problems));
         }
     }
 
@@ -84,7 +90,8 @@ public final class ConfigValidator {
                 if (s.url() == null || s.url().isBlank()) {
                     errors.add("source.url is required for the http source");
                 }
-                if (s.auth() != null && (s.auth().valueFromEnv() == null || s.auth().valueFromEnv().isBlank())) {
+                if (s.auth() != null
+                        && (s.auth().valueFromEnv() == null || s.auth().valueFromEnv().isBlank())) {
                     errors.add("source.auth.value-from-env is required when source.auth is set");
                 }
             }
@@ -104,18 +111,24 @@ public final class ConfigValidator {
         }
         if (c.table() != null) {
             any = true;
-        } else if (c.minRows() != null || c.maxRows() != null || c.maxDropPercent() != null
+        } else if (c.minRows() != null
+                || c.maxRows() != null
+                || c.maxDropPercent() != null
                 || c.freshnessColumn() != null) {
-            errors.add("checks: 'table' is required for min-rows/max-rows/max-drop-percent/freshness-column");
+            errors.add(
+                    "checks: 'table' is required for min-rows/max-rows/max-drop-percent/freshness-column");
         }
         if (c.freshnessColumn() != null && c.freshnessMaxAge() == null) {
             errors.add("checks: 'freshness-max-age' is required together with 'freshness-column'");
         }
-        if (Boolean.TRUE.equals(c.foreignKeys()) || !c.indexes().isEmpty() || !c.constraints().isEmpty()) {
+        if (Boolean.TRUE.equals(c.foreignKeys())
+                || !c.indexes().isEmpty()
+                || !c.constraints().isEmpty()) {
             any = true;
         }
         if (!any) {
-            errors.add("checks: every entry needs one of table, sql, foreign-keys, indexes or constraints");
+            errors.add(
+                    "checks: every entry needs one of table, sql, foreign-keys, indexes or constraints");
         }
     }
 }

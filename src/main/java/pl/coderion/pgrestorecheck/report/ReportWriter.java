@@ -20,7 +20,8 @@ public class ReportWriter {
     private static final DateTimeFormatter STAMP =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 
-    private final ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+    private final ObjectMapper mapper =
+            JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
     private final Path dir;
 
     public ReportWriter(Path dir) {
@@ -31,11 +32,20 @@ public class ReportWriter {
         return mapper;
     }
 
-    /** @return the written file, or {@code null} if writing failed (the failure is logged, never thrown) */
+    /**
+     * @return the written file, or {@code null} if writing failed (the failure is logged, never
+     *     thrown)
+     */
     public Path write(RunReport report) {
         try {
             Files.createDirectories(dir);
-            Path file = dir.resolve("report-" + STAMP.format(report.startedAt()) + "-" + report.runId() + ".json");
+            Path file =
+                    dir.resolve(
+                            "report-"
+                                    + STAMP.format(report.startedAt())
+                                    + "-"
+                                    + report.runId()
+                                    + ".json");
             mapper.writeValue(file.toFile(), report);
             Files.copy(file, dir.resolve("latest.json"), StandardCopyOption.REPLACE_EXISTING);
             return file;

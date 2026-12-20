@@ -15,9 +15,10 @@ public final class BackupHandle implements AutoCloseable {
     private final Path cleanupRoot;
 
     /**
-     * @param file        readable backup file
-     * @param metadata    metadata of the backup
-     * @param cleanupRoot temporary directory to delete on close, or {@code null} if nothing is owned
+     * @param file readable backup file
+     * @param metadata metadata of the backup
+     * @param cleanupRoot temporary directory to delete on close, or {@code null} if nothing is
+     *     owned
      */
     public BackupHandle(Path file, BackupMetadata metadata, Path cleanupRoot) {
         this.file = file;

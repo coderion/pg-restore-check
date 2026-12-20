@@ -23,7 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ConfigBindingTest {
 
-    private static final String YAML = """
+    private static final String YAML =
+            """
             pg-restore-check:
               mode: scheduled
               schedule: "0 0 3 * * SUN"
@@ -53,11 +54,13 @@ class ConfigBindingTest {
             """;
 
     private static RestoreCheckProperties bindYaml(String yaml) throws Exception {
-        var sources = new YamlPropertySourceLoader().load("test", new ByteArrayResource(yaml.getBytes()));
+        var sources =
+                new YamlPropertySourceLoader().load("test", new ByteArrayResource(yaml.getBytes()));
         var env = new StandardEnvironment();
         sources.forEach(env.getPropertySources()::addLast);
         return new Binder(ConfigurationPropertySources.get(env))
-                .bind("pg-restore-check", RestoreCheckProperties.class).get();
+                .bind("pg-restore-check", RestoreCheckProperties.class)
+                .get();
     }
 
     @Test
@@ -70,7 +73,9 @@ class ConfigBindingTest {
         assertThat(p.source().maxSize().toGigabytes()).isEqualTo(5);
         assertThat(p.source().auth().valueFromEnv()).isEqualTo("BACKUP_TOKEN");
         assertThat(p.source().allowInsecureHttp()).isFalse();
-        assertThat(p.targets()).extracting("name").containsExactly("production", "upgrade-candidate");
+        assertThat(p.targets())
+                .extracting("name")
+                .containsExactly("production", "upgrade-candidate");
         assertThat(p.targets().get(0).extensions()).containsExactly("pgcrypto");
         assertThat(p.targets().get(0).startupTimeout()).isEqualTo(Duration.ofMinutes(2));
         assertThat(p.checks().get(0).minRows()).isEqualTo(1000);
@@ -82,11 +87,13 @@ class ConfigBindingTest {
 
     @Test
     void defaultsTargetNameToImage() throws Exception {
-        RestoreCheckProperties p = bindYaml("""
-                pg-restore-check:
-                  source: {type: s3, bucket: b}
-                  targets: [{image: "postgres:16"}]
-                """);
+        RestoreCheckProperties p =
+                bindYaml(
+                        """
+                        pg-restore-check:
+                          source: {type: s3, bucket: b}
+                          targets: [{image: "postgres:16"}]
+                        """);
         assertThat(p.targets().get(0).name()).isEqualTo("postgres:16");
         assertThat(p.mode()).isEqualTo(Mode.RUN_ONCE);
     }
@@ -105,7 +112,8 @@ class ConfigBindingTest {
 
         var problems = ConfigValidator.findProblems(TestConfig.bind(m));
 
-        assertThat(problems).anyMatch(s -> s.contains("not an existing directory"))
+        assertThat(problems)
+                .anyMatch(s -> s.contains("not an existing directory"))
                 .anyMatch(s -> s.contains("'image' is required"))
                 .anyMatch(s -> s.contains("duplicate target name"))
                 .anyMatch(s -> s.contains("'expect' is required"))
@@ -115,10 +123,11 @@ class ConfigBindingTest {
 
     @Test
     void acceptsMinimalLocalConfig(@TempDir Path dir) {
-        Map<String, Object> m = Map.of(
-                "pg-restore-check.source.type", "local",
-                "pg-restore-check.source.path", dir.toString(),
-                "pg-restore-check.targets[0].image", "postgres:16");
+        Map<String, Object> m =
+                Map.of(
+                        "pg-restore-check.source.type", "local",
+                        "pg-restore-check.source.path", dir.toString(),
+                        "pg-restore-check.targets[0].image", "postgres:16");
         assertThat(Files.isDirectory(dir)).isTrue();
         assertThat(ConfigValidator.findProblems(TestConfig.bind(m))).isEmpty();
     }

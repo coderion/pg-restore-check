@@ -30,9 +30,15 @@ public final class FreshnessCheck implements Check {
     @Override
     public CheckOutcome run(CheckContext ctx) throws Exception {
         String col = SqlIdentifiers.quote(column);
-        String sql = "select extract(epoch from now() - max(" + col + ")::timestamptz), max(" + col + ")::text from "
-                + SqlIdentifiers.quoteQualified(table);
-        try (Statement st = ctx.statement(); ResultSet rs = st.executeQuery(sql)) {
+        String sql =
+                "select extract(epoch from now() - max("
+                        + col
+                        + ")::timestamptz), max("
+                        + col
+                        + ")::text from "
+                        + SqlIdentifiers.quoteQualified(table);
+        try (Statement st = ctx.statement();
+                ResultSet rs = st.executeQuery(sql)) {
             rs.next();
             String newest = rs.getString(2);
             if (newest == null) {
@@ -40,7 +46,8 @@ public final class FreshnessCheck implements Check {
             }
             Duration age = Duration.ofSeconds((long) rs.getDouble(1));
             if (age.compareTo(maxAge) > 0) {
-                return CheckOutcome.fail("newest value " + newest + " is " + age + " old, allowed " + maxAge);
+                return CheckOutcome.fail(
+                        "newest value " + newest + " is " + age + " old, allowed " + maxAge);
             }
             return CheckOutcome.pass("newest value " + newest + " (" + age + " old)");
         }

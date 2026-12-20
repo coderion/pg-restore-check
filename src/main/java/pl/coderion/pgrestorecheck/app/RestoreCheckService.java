@@ -42,9 +42,10 @@ import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
 import pl.coderion.pgrestorecheck.util.TempFiles;
 
 /**
- * Orchestrates one verification: fetch the newest backup, verify checksum and age, restore it into every
- * target version, run the checks, then report, publish metrics and notify. Temporary files and containers are
- * removed in {@code finally} blocks, so they disappear even when something fails.
+ * Orchestrates one verification: fetch the newest backup, verify checksum and age, restore it into
+ * every target version, run the checks, then report, publish metrics and notify. Temporary files
+ * and containers are removed in {@code finally} blocks, so they disappear even when something
+ * fails.
  */
 public class RestoreCheckService {
 
@@ -60,10 +61,16 @@ public class RestoreCheckService {
     private final NotificationDispatcher notifications;
     private final Clock clock;
 
-    public RestoreCheckService(RestoreCheckProperties props, BackupSourceFactory sourceFactory,
-                               DatabaseRestorer restorer, CheckRunner checkRunner, HistoryStore history,
-                               ReportWriter reportWriter, RestoreCheckMetrics metrics,
-                               NotificationDispatcher notifications, Clock clock) {
+    public RestoreCheckService(
+            RestoreCheckProperties props,
+            BackupSourceFactory sourceFactory,
+            DatabaseRestorer restorer,
+            CheckRunner checkRunner,
+            HistoryStore history,
+            ReportWriter reportWriter,
+            RestoreCheckMetrics metrics,
+            NotificationDispatcher notifications,
+            Clock clock) {
         this.props = props;
         this.sourceFactory = sourceFactory;
         this.restorer = restorer;
@@ -115,25 +122,46 @@ public class RestoreCheckService {
                 if (md.expectedSha256() != null) {
                     verified = sha.equalsIgnoreCase(md.expectedSha256());
                     if (!verified) {
-                        problems.add("Checksum mismatch: SHA-256 of the backup is " + sha + ", expected "
-                                + md.expectedSha256());
+                        problems.add(
+                                "Checksum mismatch: SHA-256 of the backup is "
+                                        + sha
+                                        + ", expected "
+                                        + md.expectedSha256());
                     }
                 }
-                Long ageSeconds = md.lastModified() == null ? null
-                        : Duration.between(md.lastModified(), clock.instant()).toSeconds();
+                Long ageSeconds =
+                        md.lastModified() == null
+                                ? null
+                                : Duration.between(md.lastModified(), clock.instant()).toSeconds();
                 var maxAge = props.source().maxAge();
                 if (maxAge != null) {
                     if (ageSeconds == null) {
-                        problems.add("Backup date could not be determined, so max-age cannot be verified");
+                        problems.add(
+                                "Backup date could not be determined, so max-age cannot be verified");
                     } else if (ageSeconds > maxAge.toSeconds()) {
-                        problems.add("Backup is too old: " + Duration.ofSeconds(ageSeconds)
-                                + " (max-age is " + maxAge + ")");
+                        problems.add(
+                                "Backup is too old: "
+                                        + Duration.ofSeconds(ageSeconds)
+                                        + " (max-age is "
+                                        + maxAge
+                                        + ")");
                     }
                 }
                 DumpInfo dump = DumpHeaderReader.read(backup.file());
-                sourceReport = new SourceReport(source.type(), md.name(), md.sizeBytes(), md.lastModified(),
-                        ageSeconds, maxAge == null ? null : maxAge.toSeconds(), sha, md.expectedSha256(), verified,
-                        dump.format().name(), dump.sourceVersion(), dump.pgDumpVersion());
+                sourceReport =
+                        new SourceReport(
+                                source.type(),
+                                md.name(),
+                                md.sizeBytes(),
+                                md.lastModified(),
+                                ageSeconds,
+                                maxAge == null ? null : maxAge.toSeconds(),
+                                sha,
+                                md.expectedSha256(),
+                                verified,
+                                dump.format().name(),
+                                dump.sourceVersion(),
+                                dump.pgDumpVersion());
 
                 if (Boolean.FALSE.equals(verified)) {
                     log.error("Checksum mismatch, the backup is not restored");
@@ -143,56 +171,108 @@ public class RestoreCheckService {
                     }
                 }
             }
-            boolean allOk = problems.isEmpty() && !targets.isEmpty() && targets.stream().allMatch(TargetReport::ok);
+            boolean allOk =
+                    problems.isEmpty()
+                            && !targets.isEmpty()
+                            && targets.stream().allMatch(TargetReport::ok);
             status = allOk ? RunStatus.OK : RunStatus.FAILED;
         } catch (Exception e) {
             log.error("Unexpected error", e);
-            problems.add("Unexpected error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            problems.add(
+                    "Unexpected error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
             status = RunStatus.ERROR;
         }
         return finish(runId, started, status, problems, sourceReport, targets, rowCounts);
     }
 
-    private TargetReport runTarget(Target target, BackupHandle backup, DumpInfo dump, List<Check> checks,
-                                   String runId, Map<String, Map<String, Long>> rowCounts) {
+    private TargetReport runTarget(
+            Target target,
+            BackupHandle backup,
+            DumpInfo dump,
+            List<Check> checks,
+            String runId,
+            Map<String, Map<String, Long>> rowCounts) {
         log.info("Restoring into target '{}' ({})", target.name(), target.image());
         try (RestoredDatabase db = restorer.restore(target, backup, dump, runId)) {
             log.info("Restored in {} ms; running {} checks", db.restoreMillis(), checks.size());
             List<CheckResult> results;
             try (Connection conn = db.connect()) {
-                CheckContext ctx = new CheckContext(conn, target.name(), history.previousRowCounts(target.name()),
-                        props.docker().checkTimeout());
+                CheckContext ctx =
+                        new CheckContext(
+                                conn,
+                                target.name(),
+                                history.previousRowCounts(target.name()),
+                                props.docker().checkTimeout());
                 results = checkRunner.run(checks, ctx);
                 rowCounts.put(target.name(), ctx.observedRowCounts());
             }
             boolean ok = results.stream().allMatch(r -> r.status() == CheckStatus.PASSED);
-            return new TargetReport(target.name(), target.image(), ok, db.serverVersion(), db.startupMillis(),
-                    db.restoreMillis(), ok ? "restored and verified" : "restored, but checks failed",
-                    db.warnings(), results);
+            return new TargetReport(
+                    target.name(),
+                    target.image(),
+                    ok,
+                    db.serverVersion(),
+                    db.startupMillis(),
+                    db.restoreMillis(),
+                    ok ? "restored and verified" : "restored, but checks failed",
+                    db.warnings(),
+                    results);
         } catch (RestoreException e) {
             log.error("Restore into '{}' failed: {}", target.name(), e.getMessage());
-            return new TargetReport(target.name(), target.image(), false, e.serverVersion(), null,
-                    e.restoreMillis() > 0 ? e.restoreMillis() : null, e.getMessage(), e.warnings(), List.of());
+            return new TargetReport(
+                    target.name(),
+                    target.image(),
+                    false,
+                    e.serverVersion(),
+                    null,
+                    e.restoreMillis() > 0 ? e.restoreMillis() : null,
+                    e.getMessage(),
+                    e.warnings(),
+                    List.of());
         } catch (Exception e) {
             log.error("Target '{}' failed", target.name(), e);
-            return new TargetReport(target.name(), target.image(), false, null, null, null,
-                    e.getClass().getSimpleName() + ": " + e.getMessage(), List.of(), List.of());
+            return new TargetReport(
+                    target.name(),
+                    target.image(),
+                    false,
+                    null,
+                    null,
+                    null,
+                    e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    List.of(),
+                    List.of());
         }
     }
 
-    private RunReport finish(String runId, Instant started, RunStatus status, List<String> problems,
-                             SourceReport source, List<TargetReport> targets,
-                             Map<String, Map<String, Long>> rowCounts) {
+    private RunReport finish(
+            String runId,
+            Instant started,
+            RunStatus status,
+            List<String> problems,
+            SourceReport source,
+            List<TargetReport> targets,
+            Map<String, Map<String, Long>> rowCounts) {
         Instant finished = clock.instant();
-        RunReport report = new RunReport(runId, started, finished, Duration.between(started, finished).toMillis(),
-                status, List.copyOf(problems), source, List.copyOf(targets));
+        RunReport report =
+                new RunReport(
+                        runId,
+                        started,
+                        finished,
+                        Duration.between(started, finished).toMillis(),
+                        status,
+                        List.copyOf(problems),
+                        source,
+                        List.copyOf(targets));
         if (status == RunStatus.OK) {
             history.recordSuccess(finished, rowCounts);
         }
         var file = reportWriter.write(report);
         metrics.record(report);
         notifications.dispatch(report);
-        log.info("Restore check {} finished with status {}{}", runId, status,
+        log.info(
+                "Restore check {} finished with status {}{}",
+                runId,
+                status,
                 file == null ? "" : " (report: " + file + ")");
         return report;
     }

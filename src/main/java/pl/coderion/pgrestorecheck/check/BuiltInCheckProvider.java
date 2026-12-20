@@ -13,9 +13,13 @@ public class BuiltInCheckProvider implements CheckProvider {
     public Collection<Check> create(CheckSpec spec) {
         List<Check> checks = new ArrayList<>();
         if (spec.table() != null) {
-            checks.add(new TableRowsCheck(spec.table(), spec.minRows(), spec.maxRows(), spec.maxDropPercent()));
+            checks.add(
+                    new TableRowsCheck(
+                            spec.table(), spec.minRows(), spec.maxRows(), spec.maxDropPercent()));
             if (spec.freshnessColumn() != null) {
-                checks.add(new FreshnessCheck(spec.table(), spec.freshnessColumn(), spec.freshnessMaxAge()));
+                checks.add(
+                        new FreshnessCheck(
+                                spec.table(), spec.freshnessColumn(), spec.freshnessMaxAge()));
             }
         }
         if (spec.sql() != null) {
@@ -29,7 +33,9 @@ public class BuiltInCheckProvider implements CheckProvider {
             checks.add(new ExpectedObjectsCheck(ExpectedObjectsCheck.Kind.INDEX, spec.indexes()));
         }
         if (!spec.constraints().isEmpty()) {
-            checks.add(new ExpectedObjectsCheck(ExpectedObjectsCheck.Kind.CONSTRAINT, spec.constraints()));
+            checks.add(
+                    new ExpectedObjectsCheck(
+                            ExpectedObjectsCheck.Kind.CONSTRAINT, spec.constraints()));
         }
         return checks;
     }

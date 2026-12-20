@@ -5,8 +5,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * Row count of a table within {@code min-rows}/{@code max-rows}, and optionally not dropping by more than
- * {@code max-drop-percent} compared to the previous successful run.
+ * Row count of a table within {@code min-rows}/{@code max-rows}, and optionally not dropping by
+ * more than {@code max-drop-percent} compared to the previous successful run.
  */
 public final class TableRowsCheck implements Check {
 
@@ -32,7 +32,9 @@ public final class TableRowsCheck implements Check {
     public CheckOutcome run(CheckContext ctx) throws Exception {
         long rows;
         try (Statement st = ctx.statement();
-             ResultSet rs = st.executeQuery("select count(*) from " + SqlIdentifiers.quoteQualified(table))) {
+                ResultSet rs =
+                        st.executeQuery(
+                                "select count(*) from " + SqlIdentifiers.quoteQualified(table))) {
             rs.next();
             rows = rs.getLong(1);
         } catch (SQLException e) {
@@ -57,8 +59,15 @@ public final class TableRowsCheck implements Check {
             } else if (previous > 0) {
                 double drop = (previous - rows) * 100.0 / previous;
                 if (drop > maxDropPercent) {
-                    return CheckOutcome.fail(String.format(java.util.Locale.ROOT, "%d rows, down %.1f%% from %d in the previous run "
-                            + "(allowed: %.1f%%)", rows, drop, previous, maxDropPercent));
+                    return CheckOutcome.fail(
+                            String.format(
+                                    java.util.Locale.ROOT,
+                                    "%d rows, down %.1f%% from %d in the previous run "
+                                            + "(allowed: %.1f%%)",
+                                    rows,
+                                    drop,
+                                    previous,
+                                    maxDropPercent));
                 }
                 trend = String.format(java.util.Locale.ROOT, " (previous run: %d)", previous);
             }

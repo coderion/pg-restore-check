@@ -6,7 +6,10 @@ public enum RunStatus {
     OK(0),
     /** The backup is missing, stale, corrupted, did not restore or a check failed (exit code 1). */
     FAILED(1),
-    /** The tool could not do its job, e.g. Docker is unavailable or the configuration is invalid (exit code 2). */
+    /**
+     * The tool could not do its job, e.g. Docker is unavailable or the configuration is invalid
+     * (exit code 2).
+     */
     ERROR(2);
 
     private final int exitCode;
