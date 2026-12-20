@@ -1,7 +1,5 @@
 package pl.coderion.pgrestorecheck.notify;
 
-import pl.coderion.pgrestorecheck.report.RunReport;
-import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -9,10 +7,14 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.Function;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+
+import pl.coderion.pgrestorecheck.report.RunReport;
+import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 
 /** Posts a short text message to a Google Chat incoming webhook (URL taken from an environment variable). */
 public class GoogleChatNotifier implements Notifier {

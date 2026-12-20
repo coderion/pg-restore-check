@@ -1,6 +1,5 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -11,6 +10,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.regex.Pattern;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 
 /** SHA-256 computation and parsing of expected checksums (plain hex, {@code sha256sum} output, {@code sha256:hex}). */
 public final class ChecksumVerifier {

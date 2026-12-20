@@ -1,12 +1,14 @@
 package pl.coderion.pgrestorecheck;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
 import java.util.Locale;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.ConfigurableApplicationContext;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
 
 /**
  * Entry point. {@code --pg-restore-check.mode=run-once} (default) performs one check and exits with 0, 1 or 2;

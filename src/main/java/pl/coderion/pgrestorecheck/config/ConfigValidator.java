@@ -1,16 +1,18 @@
 package pl.coderion.pgrestorecheck.config;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+
 import org.springframework.scheduling.support.CronExpression;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 
 /** Fail-fast validation of {@link RestoreCheckProperties} with readable messages. */
 public final class ConfigValidator {

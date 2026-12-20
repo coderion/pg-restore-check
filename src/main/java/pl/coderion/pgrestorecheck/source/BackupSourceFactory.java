@@ -1,7 +1,8 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import java.nio.file.Path;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 
 /** Creates the {@link BackupSource} selected in the configuration. */
 public class BackupSourceFactory {

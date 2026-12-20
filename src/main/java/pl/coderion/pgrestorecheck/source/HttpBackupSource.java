@@ -1,8 +1,5 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
-import pl.coderion.pgrestorecheck.util.TempFiles;
-import pl.coderion.pgrestorecheck.util.UrlRedactor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -23,7 +20,6 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -36,8 +32,13 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
+import pl.coderion.pgrestorecheck.util.TempFiles;
+import pl.coderion.pgrestorecheck.util.UrlRedactor;
 
 /**
  * Downloads a backup from a single URL (optionally with a {@code {date}} placeholder).

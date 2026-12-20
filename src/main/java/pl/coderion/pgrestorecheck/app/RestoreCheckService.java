@@ -1,5 +1,18 @@
 package pl.coderion.pgrestorecheck.app;
 
+import java.sql.Connection;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import pl.coderion.pgrestorecheck.check.Check;
 import pl.coderion.pgrestorecheck.check.CheckContext;
 import pl.coderion.pgrestorecheck.check.CheckResult;
@@ -27,17 +40,6 @@ import pl.coderion.pgrestorecheck.source.BackupSourceException;
 import pl.coderion.pgrestorecheck.source.BackupSourceFactory;
 import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
 import pl.coderion.pgrestorecheck.util.TempFiles;
-import java.sql.Connection;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Orchestrates one verification: fetch the newest backup, verify checksum and age, restore it into every

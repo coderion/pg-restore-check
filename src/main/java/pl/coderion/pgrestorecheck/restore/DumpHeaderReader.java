@@ -1,6 +1,5 @@
 package pl.coderion.pgrestorecheck.restore;
 
-import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -8,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
 
 /**
  * Reads the header of a dump to detect its format and the PostgreSQL version that produced it. Done in Java so that

@@ -1,15 +1,17 @@
 package pl.coderion.pgrestorecheck.metrics;
 
-import pl.coderion.pgrestorecheck.report.RunReport;
-import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
-import pl.coderion.pgrestorecheck.report.RunStatus;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Tags;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+
+import pl.coderion.pgrestorecheck.report.RunReport;
+import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
+import pl.coderion.pgrestorecheck.report.RunStatus;
 
 /**
  * Micrometer gauges describing the last run; exposed at {@code /actuator/prometheus} in scheduled mode.

@@ -1,8 +1,5 @@
 package pl.coderion.pgrestorecheck.app;
 
-import pl.coderion.pgrestorecheck.config.ConfigValidator;
-import pl.coderion.pgrestorecheck.config.ConfigurationException;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -10,6 +7,10 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+
+import pl.coderion.pgrestorecheck.config.ConfigValidator;
+import pl.coderion.pgrestorecheck.config.ConfigurationException;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 
 /** {@code run-once} mode: one check, then exit with 0 (OK), 1 (check failed) or 2 (configuration/environment error). */
 @Component

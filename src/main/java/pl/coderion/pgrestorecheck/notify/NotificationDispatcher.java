@@ -1,10 +1,12 @@
 package pl.coderion.pgrestorecheck.notify;
 
-import pl.coderion.pgrestorecheck.report.RunReport;
-import pl.coderion.pgrestorecheck.report.RunStatus;
 import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import pl.coderion.pgrestorecheck.report.RunReport;
+import pl.coderion.pgrestorecheck.report.RunStatus;
 
 /** Calls every {@link Notifier}: always on failure, on success only when {@code notify.on-success} is set. */
 public class NotificationDispatcher {

@@ -1,14 +1,16 @@
 package pl.coderion.pgrestorecheck.restore;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class DumpHeaderReaderTest {
 

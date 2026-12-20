@@ -1,6 +1,14 @@
 package pl.coderion.pgrestorecheck.app;
 
+import java.time.Clock;
+
 import com.github.dockerjava.api.DockerClient;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
 import pl.coderion.pgrestorecheck.check.BuiltInCheckProvider;
 import pl.coderion.pgrestorecheck.check.CheckProvider;
 import pl.coderion.pgrestorecheck.check.CheckRunner;
@@ -16,12 +24,6 @@ import pl.coderion.pgrestorecheck.restore.DatabaseRestorer;
 import pl.coderion.pgrestorecheck.restore.DockerClientFactory;
 import pl.coderion.pgrestorecheck.restore.DockerDatabaseRestorer;
 import pl.coderion.pgrestorecheck.source.BackupSourceFactory;
-import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Clock;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class AppConfiguration {

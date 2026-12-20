@@ -1,6 +1,5 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.util.UrlRedactor;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -8,6 +7,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+
+import pl.coderion.pgrestorecheck.util.UrlRedactor;
 
 /** Fetches a small text document (checksum file) over HTTP(S) without following redirects. */
 final class HttpTextFetcher {

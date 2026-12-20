@@ -1,8 +1,29 @@
 package pl.coderion.pgrestorecheck.app;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import com.github.dockerjava.api.DockerClient;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
 import pl.coderion.pgrestorecheck.TestConfig;
 import pl.coderion.pgrestorecheck.check.BuiltInCheckProvider;
 import pl.coderion.pgrestorecheck.check.CheckRunner;
@@ -18,27 +39,8 @@ import pl.coderion.pgrestorecheck.restore.DockerClientFactory;
 import pl.coderion.pgrestorecheck.restore.DockerDatabaseRestorer;
 import pl.coderion.pgrestorecheck.source.BackupSourceFactory;
 import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.nio.channels.FileChannel;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.FileTime;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * End-to-end tests with real Postgres containers: a fixture database is dumped with {@code pg_dump} and the whole

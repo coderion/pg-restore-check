@@ -1,11 +1,13 @@
 package pl.coderion.pgrestorecheck.check;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
 
 /** Builds the configured checks (always starting with connectivity) and runs them with timing and error handling. */
 public class CheckRunner {

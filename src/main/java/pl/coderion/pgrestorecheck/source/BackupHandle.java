@@ -1,7 +1,8 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.util.TempFiles;
 import java.nio.file.Path;
+
+import pl.coderion.pgrestorecheck.util.TempFiles;
 
 /**
  * A backup file ready to be restored. Closing the handle removes temporary data created for it;

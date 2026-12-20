@@ -1,6 +1,5 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 
 /**
  * Newest file in a local (or network-mounted) directory matching a glob/regex. The file is used in place,

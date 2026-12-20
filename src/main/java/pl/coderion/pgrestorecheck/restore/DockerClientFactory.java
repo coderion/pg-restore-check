@@ -1,12 +1,14 @@
 package pl.coderion.pgrestorecheck.restore;
 
+import java.time.Duration;
+
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.core.DefaultDockerClientConfig;
 import com.github.dockerjava.core.DockerClientConfig;
 import com.github.dockerjava.core.DockerClientImpl;
 import com.github.dockerjava.zerodep.ZerodepDockerHttpClient;
+
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
-import java.time.Duration;
 
 /** Builds the docker-java client from {@code DOCKER_HOST} (or {@code pg-restore-check.docker.host}). */
 public final class DockerClientFactory {

@@ -1,7 +1,5 @@
 package pl.coderion.pgrestorecheck.app;
 
-import pl.coderion.pgrestorecheck.config.ConfigValidator;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +9,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import pl.coderion.pgrestorecheck.config.ConfigValidator;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 
 /** {@code scheduled} mode: runs the check on a cron schedule while serving Prometheus metrics. */
 @Component

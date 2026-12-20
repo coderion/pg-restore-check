@@ -1,9 +1,10 @@
 package pl.coderion.pgrestorecheck.check;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
 
 /** Creates the checks that ship with the tool from a {@link CheckSpec}. */
 public class BuiltInCheckProvider implements CheckProvider {

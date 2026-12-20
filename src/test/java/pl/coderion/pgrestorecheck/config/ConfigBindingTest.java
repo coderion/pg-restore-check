@@ -1,24 +1,25 @@
 package pl.coderion.pgrestorecheck.config;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import pl.coderion.pgrestorecheck.TestConfig;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.ConnectMode;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.SourceType;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
-import org.springframework.core.env.MapPropertySource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ByteArrayResource;
+
+import pl.coderion.pgrestorecheck.TestConfig;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.ConnectMode;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.SourceType;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ConfigBindingTest {
 

@@ -1,9 +1,10 @@
 package pl.coderion.pgrestorecheck.report;
 
-import pl.coderion.pgrestorecheck.check.CheckResult;
-import pl.coderion.pgrestorecheck.check.CheckStatus;
 import java.time.Instant;
 import java.util.List;
+
+import pl.coderion.pgrestorecheck.check.CheckResult;
+import pl.coderion.pgrestorecheck.check.CheckStatus;
 
 /** The JSON document written for every run. */
 public record RunReport(

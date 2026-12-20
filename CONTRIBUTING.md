@@ -7,6 +7,21 @@ Thanks for helping! The short version:
    containers). `mvn test` runs the fast unit tests only.
 3. Add tests for new behaviour. Use only fictional data and `example.com` domains in tests and examples.
 4. Keep code, comments and commit messages in English. Small, focused pull requests are easiest to review.
+5. Format code with `mvn spotless:apply`. The build runs `spotless:check` first, so unformatted code fails
+   `mvn verify` (and CI) before any test starts.
+
+## Commit messages
+
+We use [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<optional scope>): <description>`,
+imperative mood, lower case, no trailing full stop, up to about 72 characters. Types: `feat`, `fix`, `docs`, `style`,
+`refactor`, `perf`, `test`, `build`, `ci`, `chore`. Mark breaking changes with `!` (`feat!: ...`) or a
+`BREAKING CHANGE:` footer. Examples:
+
+```
+feat(source): add SFTP backup source
+fix(http): do not send the auth header on cross-origin redirects
+build: add spotless-maven-plugin
+```
 
 ## Adding a check
 

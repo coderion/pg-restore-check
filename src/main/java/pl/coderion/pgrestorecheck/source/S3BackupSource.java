@@ -1,13 +1,13 @@
 package pl.coderion.pgrestorecheck.source;
 
-import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
-import pl.coderion.pgrestorecheck.util.TempFiles;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.function.Predicate;
+
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -15,7 +15,9 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
-import software.amazon.awssdk.core.exception.SdkException;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
+import pl.coderion.pgrestorecheck.util.TempFiles;
 
 /**
  * Newest object under a bucket prefix whose file name matches a glob/regex. Credentials come from the
