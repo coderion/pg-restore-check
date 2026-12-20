@@ -383,7 +383,10 @@ Custom checks: implement `Check` and register a `CheckProvider` bean. Each check
 
 ## Reporting
 
-* **JSON report** per run in `report-dir` (`report-<time>-<id>.json`, plus `latest.json`).
+* **JSON report** per run in `report-dir` (`report-<time>-<id>.json`, plus `latest.json`) for machines.
+* **HTML report** next to it (`report-<time>-<id>.html`, plus `latest.html`) for humans: status, backup details,
+  per-target restore times and a table of every check. It is one self-contained file (no scripts, no external
+  resources, all values escaped), so it can be opened from disk, attached to an e-mail or served as a static file.
 * **Prometheus metrics** (scheduled mode, `/actuator/prometheus`):
 
 | Metric | Meaning |
