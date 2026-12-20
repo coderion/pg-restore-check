@@ -1,0 +1,27 @@
+# Restores the bundled sample dump. Run from the repository root:
+#   java -jar target/pg-restore-check-0.1.0-SNAPSHOT.jar --spring.config.additional-location=examples/sample-backup/application-sample.yml
+# max-age is generous because sample.dump is a static file; freshness checks are omitted for the same reason.
+pg-restore-check:
+  mode: run-once
+  report-dir: ./reports
+  source:
+    type: local
+    path: ./examples/sample-backup
+    pattern: "sample.dump"
+    checksum-suffix: .sha256
+    max-age: 3650d
+  targets:
+    - name: pg16
+      image: postgres:16.4
+    - name: pg17
+      image: postgres:17
+  checks:
+    - table: patients
+      min-rows: 1000
+    - table: visits
+      min-rows: 2000
+    - sql: "select count(*) from visits v join patients p on p.id = v.patient_id"
+      expect: "= 3000"
+    - foreign-keys: true
+      indexes: [idx_visits_patient]
+      constraints: [visits_patient_id_fkey]

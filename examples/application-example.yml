@@ -1,0 +1,64 @@
+# Complete example. All hosts, names and values are fictional.
+pg-restore-check:
+  mode: scheduled              # run-once | scheduled (lowercase)
+  schedule: "0 0 3 * * SUN"    # Spring cron: second minute hour day month weekday
+  # schedule-zone: Europe/Warsaw
+  report-dir: ./reports
+  # run-on-startup: true
+
+  source:
+    type: http                 # local | s3 | http
+    url: https://backup.example.com/db-latest.dump   # may contain {date}, e.g. db-{date}.dump
+    auth:
+      header: Authorization
+      value-from-env: BACKUP_TOKEN                   # the env var holds the full header value, e.g. "Bearer abc"
+    checksum-url: https://backup.example.com/db-latest.dump.sha256
+    max-age: 26h
+    max-size: 20GB
+    download-timeout: 2h
+
+  # source:                    # S3 / MinIO
+  #   type: s3
+  #   bucket: example-backups
+  #   prefix: postgres/daily/
+  #   pattern: "*.dump"        # glob, or regex:<expr>
+  #   region: eu-central-1
+  #   endpoint: https://minio.example.com   # optional, for S3-compatible stores
+  #   path-style-access: true
+  #   checksum-suffix: .sha256               # sidecar object next to the backup
+  #   max-age: 26h
+
+  # source:                    # local directory or network share
+  #   type: local
+  #   path: /var/backups/postgres
+  #   pattern: "*.dump"
+  #   max-age: 26h
+
+  targets:
+    - name: production
+      image: postgres:16.4
+      extensions: [pgcrypto]
+      # initdb-args: "--locale=pl_PL.UTF-8 --encoding=UTF8"
+      # server-args: ["-c", "shared_buffers=512MB"]
+      # startup-timeout: 2m
+      # restore-timeout: 2h
+      # jobs: 4
+    - name: upgrade-candidate
+      image: postgres:17
+
+  checks:
+    - table: patients
+      min-rows: 1000
+      max-drop-percent: 20     # compared with the previous successful run
+    - table: visits
+      freshness-column: visited_at
+      freshness-max-age: 48h
+    - sql: "select count(*) from visits where visited_at > now() - interval '7 days'"
+      expect: "> 0"
+    - foreign-keys: true
+      indexes: [idx_visits_patient]
+      constraints: [visits_patient_id_fkey]
+
+  notify:
+    google-chat-webhook-env: GCHAT_WEBHOOK
+    on-success: false

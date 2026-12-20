@@ -1,0 +1,119 @@
+package pl.coderion.pgrestorecheck.config;
+
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.springframework.scheduling.support.CronExpression;
+
+/** Fail-fast validation of {@link RestoreCheckProperties} with readable messages. */
+public final class ConfigValidator {
+
+    private static final Pattern EXTENSION = Pattern.compile("[A-Za-z0-9_\\-]+");
+
+    private ConfigValidator() {
+    }
+
+    public static List<String> findProblems(RestoreCheckProperties p) {
+        List<String> errors = new ArrayList<>();
+        validateSource(p.source(), errors);
+        if (p.targets().isEmpty()) {
+            errors.add("targets: at least one target is required");
+        }
+        Set<String> names = new HashSet<>();
+        for (Target t : p.targets()) {
+            if (t.image() == null || t.image().isBlank()) {
+                errors.add("targets: 'image' is required for every target");
+            }
+            if (t.name() != null && !names.add(t.name())) {
+                errors.add("targets: duplicate target name '" + t.name() + "'");
+            }
+            if (t.jobs() < 1) {
+                errors.add("targets[" + t.name() + "].jobs must be >= 1");
+            }
+            for (String ext : t.extensions()) {
+                if (!EXTENSION.matcher(ext).matches()) {
+                    errors.add("targets[" + t.name() + "].extensions: invalid extension name '" + ext + "'");
+                }
+            }
+        }
+        for (CheckSpec c : p.checks()) {
+            validateCheck(c, errors);
+        }
+        if (p.mode() == Mode.SCHEDULED
+                && (p.schedule() == null || !CronExpression.isValidExpression(p.schedule()))) {
+            errors.add("schedule: a valid Spring cron expression (6 fields) is required in scheduled mode");
+        }
+        return errors;
+    }
+
+    public static void validate(RestoreCheckProperties p) {
+        List<String> problems = findProblems(p);
+        if (!problems.isEmpty()) {
+            throw new ConfigurationException("Invalid configuration:\n - " + String.join("\n - ", problems));
+        }
+    }
+
+    private static void validateSource(Source s, List<String> errors) {
+        if (s == null || s.type() == null) {
+            errors.add("source.type is required (local | s3 | http)");
+            return;
+        }
+        switch (s.type()) {
+            case LOCAL -> {
+                if (s.path() == null) {
+                    errors.add("source.path is required for the local source");
+                } else if (!Files.isDirectory(s.path())) {
+                    errors.add("source.path is not an existing directory: " + s.path());
+                }
+            }
+            case S3 -> {
+                if (s.bucket() == null || s.bucket().isBlank()) {
+                    errors.add("source.bucket is required for the s3 source");
+                }
+            }
+            case HTTP -> {
+                if (s.url() == null || s.url().isBlank()) {
+                    errors.add("source.url is required for the http source");
+                }
+                if (s.auth() != null && (s.auth().valueFromEnv() == null || s.auth().valueFromEnv().isBlank())) {
+                    errors.add("source.auth.value-from-env is required when source.auth is set");
+                }
+            }
+        }
+        if (s.maxRetries() < 0) {
+            errors.add("source.max-retries must be >= 0");
+        }
+    }
+
+    private static void validateCheck(CheckSpec c, List<String> errors) {
+        boolean any = false;
+        if (c.sql() != null) {
+            any = true;
+            if (c.expect() == null || c.expect().isBlank()) {
+                errors.add("checks: 'expect' is required together with 'sql'");
+            }
+        }
+        if (c.table() != null) {
+            any = true;
+        } else if (c.minRows() != null || c.maxRows() != null || c.maxDropPercent() != null
+                || c.freshnessColumn() != null) {
+            errors.add("checks: 'table' is required for min-rows/max-rows/max-drop-percent/freshness-column");
+        }
+        if (c.freshnessColumn() != null && c.freshnessMaxAge() == null) {
+            errors.add("checks: 'freshness-max-age' is required together with 'freshness-column'");
+        }
+        if (Boolean.TRUE.equals(c.foreignKeys()) || !c.indexes().isEmpty() || !c.constraints().isEmpty()) {
+            any = true;
+        }
+        if (!any) {
+            errors.add("checks: every entry needs one of table, sql, foreign-keys, indexes or constraints");
+        }
+    }
+}

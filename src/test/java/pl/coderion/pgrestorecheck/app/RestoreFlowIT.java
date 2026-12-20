@@ -1,0 +1,343 @@
+package pl.coderion.pgrestorecheck.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.github.dockerjava.api.DockerClient;
+import pl.coderion.pgrestorecheck.TestConfig;
+import pl.coderion.pgrestorecheck.check.BuiltInCheckProvider;
+import pl.coderion.pgrestorecheck.check.CheckRunner;
+import pl.coderion.pgrestorecheck.check.CheckStatus;
+import pl.coderion.pgrestorecheck.check.FileHistoryStore;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
+import pl.coderion.pgrestorecheck.metrics.RestoreCheckMetrics;
+import pl.coderion.pgrestorecheck.notify.NotificationDispatcher;
+import pl.coderion.pgrestorecheck.report.ReportWriter;
+import pl.coderion.pgrestorecheck.report.RunReport;
+import pl.coderion.pgrestorecheck.report.RunStatus;
+import pl.coderion.pgrestorecheck.restore.DockerClientFactory;
+import pl.coderion.pgrestorecheck.restore.DockerDatabaseRestorer;
+import pl.coderion.pgrestorecheck.source.BackupSourceFactory;
+import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * End-to-end tests with real Postgres containers: a fixture database is dumped with {@code pg_dump} and the whole
+ * tool is run against the dump. Also verifies that containers, volumes and temporary files do not survive a run.
+ */
+class RestoreFlowIT {
+
+    static final String PG16 = "postgres:16-alpine";
+    static final String PG17 = "postgres:17-alpine";
+
+    static PostgreSQLContainer source16;
+    static PostgreSQLContainer source17;
+    static DockerClient docker;
+
+    @TempDir
+    Path tmp;
+    Path backups;
+    Path work;
+    Path reports;
+    FileHistoryStore history;
+
+    @BeforeAll
+    static void startSources() throws Exception {
+        source16 = new PostgreSQLContainer(PG16).withDatabaseName("appdb");
+        source17 = new PostgreSQLContainer(PG17).withDatabaseName("appdb");
+        source16.start();
+        source17.start();
+        for (PostgreSQLContainer c : List.of(source16, source17)) {
+            try (Connection conn = DriverManager.getConnection(c.getJdbcUrl(), c.getUsername(), c.getPassword());
+                 Statement st = conn.createStatement()) {
+                st.execute("create extension pgcrypto");
+                st.execute("create table patients (id serial primary key, name text not null)");
+                st.execute("create table visits (id serial primary key, "
+                        + "patient_id int not null references patients(id), visited_at timestamptz not null)");
+                st.execute("create index idx_visits_patient on visits(patient_id)");
+                st.execute("insert into patients(name) select 'Patient ' || g from generate_series(1, 1500) g");
+                st.execute("insert into visits(patient_id, visited_at) "
+                        + "select 1 + g % 1500, now() - (g || ' minutes')::interval from generate_series(1, 3000) g");
+            }
+        }
+        docker = DockerClientFactory.create(TestConfig.bind(Map.of("pg-restore-check.mode", "run-once")));
+    }
+
+    @AfterAll
+    static void stopSources() throws Exception {
+        source16.stop();
+        source17.stop();
+        docker.close();
+    }
+
+    @BeforeEach
+    void dirs() throws Exception {
+        backups = Files.createDirectories(tmp.resolve("backups"));
+        work = Files.createDirectories(tmp.resolve("work"));
+        reports = tmp.resolve("reports");
+        history = new FileHistoryStore(reports.resolve("history.json"));
+    }
+
+    // ---- helpers ------------------------------------------------------------------------------------
+
+    private Path dump(PostgreSQLContainer c, String name, String... pgDumpArgs) throws Exception {
+        List<String> cmd = new java.util.ArrayList<>(List.of("pg_dump", "-U", c.getUsername(), "-d", "appdb",
+                "-f", "/tmp/out.dump"));
+        cmd.addAll(List.of(pgDumpArgs));
+        var r = c.execInContainer(cmd.toArray(String[]::new));
+        assertThat(r.getExitCode()).as(r.getStderr()).isZero();
+        Path target = backups.resolve(name);
+        c.copyFileFromContainer("/tmp/out.dump", target.toString());
+        return target;
+    }
+
+    private Path dump16(String name) throws Exception {
+        return dump(source16, name, "-Fc");
+    }
+
+    private Map<String, Object> baseConfig() {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("pg-restore-check.report-dir", reports.toString());
+        p.put("pg-restore-check.docker.work-dir", work.toString());
+        p.put("pg-restore-check.source.type", "local");
+        p.put("pg-restore-check.source.path", backups.toString());
+        p.put("pg-restore-check.source.pattern", "*.dump");
+        p.put("pg-restore-check.source.max-age", "26h");
+        p.put("pg-restore-check.targets[0].name", "production");
+        p.put("pg-restore-check.targets[0].image", PG16);
+        p.put("pg-restore-check.targets[0].extensions[0]", "pgcrypto");
+        p.put("pg-restore-check.checks[0].table", "patients");
+        p.put("pg-restore-check.checks[0].min-rows", "1000");
+        p.put("pg-restore-check.checks[0].max-drop-percent", "20");
+        p.put("pg-restore-check.checks[1].table", "visits");
+        p.put("pg-restore-check.checks[1].min-rows", "1000");
+        p.put("pg-restore-check.checks[1].freshness-column", "visited_at");
+        p.put("pg-restore-check.checks[1].freshness-max-age", "1h");
+        p.put("pg-restore-check.checks[2].sql",
+                "select count(*) from visits where visited_at > now() - interval '7 days'");
+        p.put("pg-restore-check.checks[2].expect", "> 0");
+        p.put("pg-restore-check.checks[3].foreign-keys", "true");
+        p.put("pg-restore-check.checks[3].indexes[0]", "idx_visits_patient");
+        p.put("pg-restore-check.checks[3].constraints[0]", "visits_patient_id_fkey");
+        return p;
+    }
+
+    private RestoreCheckMetrics lastMetrics;
+
+    private RunReport run(Map<String, Object> config) throws Exception {
+        RestoreCheckProperties props = TestConfig.bind(config);
+        var registry = new SimpleMeterRegistry();
+        lastMetrics = new RestoreCheckMetrics(registry);
+        var service = new RestoreCheckService(props, new BackupSourceFactory(props),
+                new DockerDatabaseRestorer(docker, props), new CheckRunner(List.of(new BuiltInCheckProvider())),
+                history, new ReportWriter(props.reportDir()), lastMetrics,
+                new NotificationDispatcher(List.of(), false), Clock.systemUTC());
+        int volumesBefore = docker.listVolumesCmd().exec().getVolumes().size();
+
+        RunReport report = service.run();
+
+        assertNoLeftovers(volumesBefore);
+        return report;
+    }
+
+    private void assertNoLeftovers(int volumesBefore) throws Exception {
+        assertThat(docker.listContainersCmd().withShowAll(true)
+                .withLabelFilter(Map.of(DockerDatabaseRestorer.LABEL, "true")).exec())
+                .as("containers created by the tool").isEmpty();
+        assertThat(docker.listVolumesCmd().exec().getVolumes().size()).as("anonymous volumes")
+                .isLessThanOrEqualTo(volumesBefore);
+        try (Stream<Path> s = Files.list(work)) {
+            assertThat(s.toList()).as("temporary files").isEmpty();
+        }
+    }
+
+    private static long passed(RunReport.TargetReport t) {
+        return t.checks().stream().filter(c -> c.status() == CheckStatus.PASSED).count();
+    }
+
+    // ---- tests --------------------------------------------------------------------------------------
+
+    @Test
+    void healthyBackupRestoresIntoTwoVersionsAndPassesEveryCheck() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.checksum", ChecksumVerifier.sha256(dump));
+        cfg.put("pg-restore-check.targets[1].name", "upgrade-candidate");
+        cfg.put("pg-restore-check.targets[1].image", PG17);
+
+        RunReport report = run(cfg);
+
+        assertThat(report.problems()).isEmpty();
+        assertThat(report.status()).isEqualTo(RunStatus.OK);
+        assertThat(report.source().checksumVerified()).isTrue();
+        assertThat(report.source().dumpFormat()).isEqualTo("CUSTOM");
+        assertThat(report.source().dumpServerVersion()).startsWith("16.");
+        assertThat(report.source().ageSeconds()).isLessThan(300);
+        assertThat(report.targets()).hasSize(2).allSatisfy(t -> {
+            assertThat(t.ok()).as(t.name() + ": " + t.checks()).isTrue();
+            assertThat(t.restoreMs()).isPositive();
+            assertThat(passed(t)).isEqualTo(8); // connectivity + 2 table-rows + freshness + sql + fk + idx + constr
+            assertThat(t.warnings()).isEmpty();
+        });
+        assertThat(report.targets().get(0).serverVersion()).startsWith("16.");
+        assertThat(report.targets().get(1).serverVersion()).startsWith("17.");
+        assertThat(reports.resolve("latest.json")).exists();
+        assertThat(history.previousRowCounts("production")).containsEntry("patients", 1500L);
+        assertThat(Files.exists(dump)).as("the user's backup is never deleted").isTrue();
+    }
+
+    @Test
+    void plainSqlDumpIsSupported() throws Exception {
+        dump(source16, "db.sql", "-Fp", "--no-owner", "--no-privileges");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.sql");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        assertThat(report.source().dumpFormat()).isEqualTo("PLAIN");
+    }
+
+    @Test
+    void tooOldBackupFailsButIsStillRestored() throws Exception {
+        Path dump = dump16("db-old.dump");
+        Files.setLastModifiedTime(dump, FileTime.from(Instant.now().minusSeconds(3 * 24 * 3600)));
+
+        RunReport report = run(baseConfig());
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("too old"));
+        assertThat(report.targets().get(0).ok()).isTrue();
+        assertThat(history.lastSuccess()).isNull();
+    }
+
+    @Test
+    void checksumMismatchFailsBeforeRestoring() throws Exception {
+        dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.checksum", "0".repeat(64));
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("Checksum mismatch"));
+        assertThat(report.source().checksumVerified()).isFalse();
+        assertThat(report.targets()).isEmpty();
+    }
+
+    @Test
+    void corruptedDumpFails() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) * 4 / 10);
+        }
+
+        RunReport report = run(baseConfig());
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.targets().get(0).ok()).isFalse();
+        assertThat(report.targets().get(0).message()).contains("Restore failed");
+    }
+
+    @Test
+    void dumpFromNewerPostgresThanTheTargetFailsWithAWarning() throws Exception {
+        dump(source17, "db-from-17.dump", "-Fc");
+        Map<String, Object> cfg = baseConfig();
+
+        RunReport report = run(cfg); // target is Postgres 16
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.source().dumpServerVersion()).startsWith("17.");
+        var target = report.targets().get(0);
+        assertThat(target.ok()).isFalse();
+        assertThat(target.warnings()).anyMatch(w -> w.contains("newer than the target 16"));
+    }
+
+    @Test
+    void tooFewRowsAndFailingSqlAreReportedPerCheck() throws Exception {
+        dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.checks[0].min-rows", "100000");
+        cfg.put("pg-restore-check.checks[2].expect", "= 0");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        var target = report.targets().get(0);
+        assertThat(target.failedChecks()).isEqualTo(2);
+        assertThat(target.checks()).anySatisfy(c -> {
+            assertThat(c.name()).isEqualTo("table-rows: patients");
+            assertThat(c.status()).isEqualTo(CheckStatus.FAILED);
+            assertThat(c.message()).contains("expected at least 100000");
+        });
+        assertThat(target.checks()).anySatisfy(c -> {
+            assertThat(c.name()).startsWith("sql: select count(*) from visits");
+            assertThat(c.status()).isEqualTo(CheckStatus.FAILED);
+        });
+        assertThat(target.checks()).filteredOn(c -> c.name().equals("foreign-keys"))
+                .singleElement().satisfies(c -> assertThat(c.status()).isEqualTo(CheckStatus.PASSED));
+    }
+
+    @Test
+    void rowCountDropComparedToThePreviousRunIsDetected() throws Exception {
+        dump16("db-latest.dump");
+        history.recordSuccess(Instant.now().minusSeconds(86400), Map.of("production", Map.of("patients", 5000L)));
+
+        RunReport report = run(baseConfig());
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.targets().get(0).checks()).anySatisfy(c -> {
+            assertThat(c.name()).isEqualTo("table-rows: patients");
+            assertThat(c.message()).contains("down 70.0%");
+        });
+    }
+
+    @Test
+    void missingExtensionAndMissingTableAreFailuresNotCrashes() throws Exception {
+        dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.targets[0].extensions[0]", "no_such_extension");
+        RunReport report = run(cfg);
+        assertThat(report.targets().get(0).message()).contains("no_such_extension");
+
+        cfg = baseConfig();
+        cfg.put("pg-restore-check.checks[4].table", "does_not_exist");
+        report = run(cfg);
+        assertThat(report.targets().get(0).checks()).anySatisfy(c -> assertThat(c.message())
+                .contains("does not exist"));
+    }
+
+    @Test
+    void staleContainersFromInterruptedRunsAreRemoved() throws Exception {
+        dump16("db-latest.dump");
+        String leftover = docker.createContainerCmd(PG16).withName("pgrc-leftover-test")
+                .withLabels(Map.of(DockerDatabaseRestorer.LABEL, "true"))
+                .withEnv("POSTGRES_PASSWORD=x").exec().getId();
+        assertThat(docker.inspectContainerCmd(leftover).exec()).isNotNull();
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.docker.stale-container-age", "0s");
+
+        RunReport report = run(cfg); // also asserts that no labelled container remains
+
+        assertThat(report.status()).isEqualTo(RunStatus.OK);
+    }
+}

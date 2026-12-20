@@ -1,0 +1,26 @@
+spring:
+  main:
+    banner-mode: "off"
+    # run-once mode never starts a web server; scheduled mode does (see PgRestoreCheckApplication)
+  application:
+    name: pg-restore-check
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    com.github.dockerjava: warn
+    org.apache.hc: warn
+    root: info
+
+# Minimal defaults; see examples/application-example.yml for a complete configuration.
+pg-restore-check:
+  mode: run-once

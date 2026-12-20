@@ -1,0 +1,142 @@
+package pl.coderion.pgrestorecheck.config;
+
+import java.net.URI;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.Name;
+import org.springframework.util.unit.DataSize;
+
+/**
+ * Root configuration of the tool, bound from the {@code pg-restore-check} prefix.
+ */
+@ConfigurationProperties(prefix = "pg-restore-check")
+public record RestoreCheckProperties(
+        @DefaultValue("run-once") Mode mode,
+        String schedule,
+        String scheduleZone,
+        @DefaultValue("./reports") Path reportDir,
+        @DefaultValue("false") boolean runOnStartup,
+        Source source,
+        List<Target> targets,
+        List<CheckSpec> checks,
+        @Name("notify") @DefaultValue Notify notifications,
+        @DefaultValue Docker docker) {
+
+    public RestoreCheckProperties {
+        targets = targets == null ? List.of() : List.copyOf(targets);
+        checks = checks == null ? List.of() : List.copyOf(checks);
+    }
+
+    /** How the application behaves once started. */
+    public enum Mode {
+        RUN_ONCE, SCHEDULED, NONE
+    }
+
+    public enum SourceType {
+        LOCAL, S3, HTTP
+    }
+
+    public enum ConnectMode {
+        /** Published port on 127.0.0.1 when running on the host, container IP when running in Docker. */
+        AUTO, PUBLISHED_PORT, CONTAINER_IP
+    }
+
+    /**
+     * Backup source. Only the fields relevant for the selected {@link SourceType} are used.
+     */
+    public record Source(
+            SourceType type,
+            Duration maxAge,
+            // checksum (all sources): literal value, URL of a .sha256 file, or sidecar suffix (local, s3, http)
+            String checksum,
+            String checksumUrl,
+            String checksumSuffix,
+            // local + s3
+            @DefaultValue("*") String pattern,
+            // local
+            Path path,
+            // s3
+            String bucket,
+            String prefix,
+            String region,
+            URI endpoint,
+            @DefaultValue("false") boolean pathStyleAccess,
+            // http
+            String url,
+            Auth auth,
+            @DefaultValue("false") boolean allowInsecureHttp,
+            @DefaultValue("50GB") DataSize maxSize,
+            @DefaultValue("10s") Duration connectTimeout,
+            @DefaultValue("30s") Duration responseTimeout,
+            @DefaultValue("2h") Duration downloadTimeout,
+            @DefaultValue("3") int maxRetries,
+            @DefaultValue("yyyy-MM-dd") String dateFormat,
+            @DefaultValue("1") int dateLookbackDays,
+            @DefaultValue("(\\d{4}-\\d{2}-\\d{2})") String filenameDateRegex) {
+    }
+
+    /** Authentication header whose value is read from an environment variable. */
+    public record Auth(@DefaultValue("Authorization") String header, String valueFromEnv) {
+    }
+
+    /** A Postgres version (image) the backup is restored into. */
+    public record Target(
+            String name,
+            String image,
+            List<String> extensions,
+            String initdbArgs,
+            List<String> serverArgs,
+            @DefaultValue("2m") Duration startupTimeout,
+            @DefaultValue("2h") Duration restoreTimeout,
+            @DefaultValue("1") int jobs,
+            List<String> restoreArgs) {
+
+        public Target {
+            extensions = extensions == null ? List.of() : List.copyOf(extensions);
+            serverArgs = serverArgs == null ? List.of() : List.copyOf(serverArgs);
+            restoreArgs = restoreArgs == null ? List.of() : List.copyOf(restoreArgs);
+            if ((name == null || name.isBlank()) && image != null) {
+                name = image;
+            }
+        }
+    }
+
+    /**
+     * One entry of the {@code checks} list. A single entry may enable several checks
+     * (for example a table row count together with a freshness check).
+     */
+    public record CheckSpec(
+            String name,
+            String table,
+            Long minRows,
+            Long maxRows,
+            Double maxDropPercent,
+            String freshnessColumn,
+            Duration freshnessMaxAge,
+            String sql,
+            String expect,
+            Boolean foreignKeys,
+            List<String> indexes,
+            List<String> constraints) {
+
+        public CheckSpec {
+            indexes = indexes == null ? List.of() : List.copyOf(indexes);
+            constraints = constraints == null ? List.of() : List.copyOf(constraints);
+        }
+    }
+
+    public record Notify(String googleChatWebhookEnv, @DefaultValue("false") boolean onSuccess) {
+    }
+
+    public record Docker(
+            String host,
+            @DefaultValue("AUTO") ConnectMode connectMode,
+            @DefaultValue("1h") Duration staleContainerAge,
+            @DefaultValue("15m") Duration pullTimeout,
+            Path workDir,
+            @DefaultValue("5m") Duration checkTimeout) {
+    }
+}

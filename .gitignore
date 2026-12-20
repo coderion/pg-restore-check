@@ -1,0 +1,9 @@
+target/
+reports/
+*.dump
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.claude/
+!examples/sample-backup/sample.dump

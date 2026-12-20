@@ -1,0 +1,24 @@
+# Scheduled mode with Prometheus metrics on :8080/actuator/prometheus.
+# WARNING: mounting the Docker socket gives the container control over the host's Docker daemon.
+services:
+  pg-restore-check:
+    build: .
+    command: ["--pg-restore-check.mode=scheduled"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/application-example.yml   # must be a file; copy and adapt the example
+      BACKUP_TOKEN: ${BACKUP_TOKEN}
+      GCHAT_WEBHOOK: ${GCHAT_WEBHOOK:-}
+      # Temporary files are bind-mounted into the Postgres containers by the *host's* Docker daemon, so this directory
+      # must have the same path inside and outside this container.
+      PG_RESTORE_CHECK_DOCKER_WORK_DIR: /var/tmp/pg-restore-check
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/tmp/pg-restore-check:/var/tmp/pg-restore-check
+      - ./examples/application-example.yml:/config/application-example.yml:ro
+      - reports:/reports
+    restart: unless-stopped
+
+volumes:
+  reports:
