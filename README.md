@@ -2,7 +2,7 @@
 
 Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.
 
-[![build](https://github.com/coderion/pg-restore-check/actions/workflows/build.yml/badge.svg)](https://github.com/coderion/pg-restore-check/actions/workflows/build.yml)
+[![build](https://github.com/coderion/pg-restore-check/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/coderion/pg-restore-check/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 > Untested backups are just hopes.
