@@ -28,6 +28,7 @@ public class BackupSourceFactory {
             case LOCAL -> new LocalBackupSource(source);
             case S3 -> new S3BackupSource(source, workDir);
             case HTTP -> new HttpBackupSource(source, workDir);
+            case SFTP -> new SftpBackupSource(source, workDir);
         };
     }
 }

@@ -86,6 +86,7 @@ public final class ConfigValidator {
                     errors.add("source.bucket is required for the s3 source");
                 }
             }
+            case SFTP -> validateSftp(s, errors);
             case HTTP -> {
                 if (s.url() == null || s.url().isBlank()) {
                     errors.add("source.url is required for the http source");
@@ -98,6 +99,32 @@ public final class ConfigValidator {
         }
         if (s.maxRetries() < 0) {
             errors.add("source.max-retries must be >= 0");
+        }
+    }
+
+    private static void validateSftp(Source s, List<String> errors) {
+        if (s.host() == null || s.host().isBlank()) {
+            errors.add("source.host is required for the sftp source");
+        }
+        if (s.username() == null || s.username().isBlank()) {
+            errors.add("source.username is required for the sftp source");
+        }
+        if (s.remoteDir() == null || s.remoteDir().isBlank()) {
+            errors.add("source.remote-dir is required for the sftp source");
+        }
+        if (s.port() < 1 || s.port() > 65535) {
+            errors.add("source.port must be between 1 and 65535");
+        }
+        boolean hasKey = s.privateKeyFileFromEnv() != null && !s.privateKeyFileFromEnv().isBlank();
+        boolean hasPassword = s.passwordFromEnv() != null && !s.passwordFromEnv().isBlank();
+        if (!hasKey && !hasPassword) {
+            errors.add(
+                    "source: set private-key-file-from-env or password-from-env for the sftp source");
+        }
+        if (s.knownHostsFile() == null && !s.insecureSkipHostKeyCheck()) {
+            errors.add(
+                    "source.known-hosts-file is required for the sftp source (or set"
+                            + " insecure-skip-host-key-check: true, which is not recommended)");
         }
     }
 

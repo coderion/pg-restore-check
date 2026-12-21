@@ -7,7 +7,7 @@ pg-restore-check:
   # run-on-startup: true
 
   source:
-    type: http                 # local | s3 | http
+    type: http                 # local | s3 | http | sftp
     url: https://backup.example.com/db-latest.dump   # may contain {date}, e.g. db-{date}.dump
     auth:
       header: Authorization
@@ -26,6 +26,17 @@ pg-restore-check:
   #   endpoint: https://minio.example.com   # optional, for S3-compatible stores
   #   path-style-access: true
   #   checksum-suffix: .sha256               # sidecar object next to the backup
+  #   max-age: 26h
+
+  # source:                    # SFTP
+  #   type: sftp
+  #   host: backup.example.com
+  #   username: restore-check
+  #   remote-dir: /backups/postgres
+  #   pattern: "*.dump"
+  #   private-key-file-from-env: SFTP_KEY_FILE   # env var holding the PATH of the private key
+  #   known-hosts-file: /config/known_hosts      # the server's host key is verified against it
+  #   checksum-suffix: .sha256
   #   max-age: 26h
 
   # source:                    # local directory or network share

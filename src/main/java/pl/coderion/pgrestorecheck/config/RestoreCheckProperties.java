@@ -39,7 +39,8 @@ public record RestoreCheckProperties(
     public enum SourceType {
         LOCAL,
         S3,
-        HTTP
+        HTTP,
+        SFTP
     }
 
     public enum ConnectMode {
@@ -57,11 +58,11 @@ public record RestoreCheckProperties(
             SourceType type,
             Duration maxAge,
             // checksum (all sources): literal value, URL of a .sha256 file, or sidecar suffix
-            // (local, s3, http)
+            // (local, s3, sftp, http)
             String checksum,
             String checksumUrl,
             String checksumSuffix,
-            // local + s3
+            // local + s3 + sftp
             @DefaultValue("*") String pattern,
             // local
             Path path,
@@ -71,6 +72,16 @@ public record RestoreCheckProperties(
             String region,
             URI endpoint,
             @DefaultValue("false") boolean pathStyleAccess,
+            // sftp (credentials are read from environment variables, never from this file)
+            String host,
+            @DefaultValue("22") int port,
+            String username,
+            String remoteDir,
+            String privateKeyFileFromEnv,
+            String privateKeyPassphraseFromEnv,
+            String passwordFromEnv,
+            Path knownHostsFile,
+            @DefaultValue("false") boolean insecureSkipHostKeyCheck,
             // http
             String url,
             Auth auth,

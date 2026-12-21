@@ -81,7 +81,7 @@ add `-e PG_RESTORE_CHECK_RUN_ON_STARTUP=true` to also run once at startup.
 Or with Compose: edit [docker-compose.yml](docker-compose.yml) (config file, source, paths), then
 `BACKUP_TOKEN=... docker compose up -d`.
 
-Ready-to-copy commands for Linux, Windows, S3 and HTTP are in [Usage examples](#usage-examples).
+Ready-to-copy commands for Linux, Windows, S3, HTTP and SFTP are in [Usage examples](#usage-examples).
 
 > **Security warning.** The tool starts containers through the Docker API. Mounting `/var/run/docker.sock` gives the
 > process (and anything that can exploit it) **root-equivalent control of the host**. Run it on a dedicated host or VM,
@@ -101,6 +101,7 @@ are written to `reports/`. All hosts, buckets and tokens are fictional: replace 
 * [1. Bundled sample dump](#1-bundled-sample-dump) — try the tool without any setup (jar, Linux, Windows)
 * [2. S3 / MinIO](#2-s3--minio)
 * [3. HTTP(S)](#3-https)
+* [4. SFTP](#4-sftp)
 
 **Docker on Windows.** The Docker daemon, not the tool's container, bind-mounts the backup into the Postgres
 container, so every host path the tool uses must have the same name inside the container. Docker Desktop understands
@@ -292,6 +293,89 @@ docker run --rm `
 Plain `http://` URLs are rejected unless `allow-insecure-http: true` is set (not recommended). Tokens and query strings
 of URLs are never written to logs.
 
+### 4. SFTP
+
+The newest regular file in `remote-dir` that matches `pattern` is downloaded into the work directory, verified against
+the `<file>.sha256` sidecar (if `checksum-suffix` is set) and restored. The server's host key is checked against a
+`known_hosts` file, so a man-in-the-middle cannot hand the tool a doctored backup. The private key (or password) is
+read from the environment variables named in the config and is never logged. Save as `sftp-config.yml`:
+
+```yaml
+pg-restore-check:
+  source:
+    type: sftp
+    host: backup.example.com
+    # port: 22
+    username: restore-check
+    remote-dir: /backups/postgres
+    pattern: "*.dump"
+    private-key-file-from-env: SFTP_KEY_FILE        # the variable holds the PATH of an unencrypted or passphrase-protected key
+    # private-key-passphrase-from-env: SFTP_KEY_PASSPHRASE
+    # password-from-env: SFTP_PASSWORD              # instead of (or in addition to) the key
+    known-hosts-file: /config/known_hosts
+    checksum-suffix: .sha256                        # optional sidecar next to the backup
+    max-age: 26h
+    max-size: 20GB
+  targets:
+    - name: production
+      image: postgres:16.4
+  checks:
+    - table: patients
+      min-rows: 1000
+    - foreign-keys: true
+```
+
+Create the `known_hosts` file once and **compare the fingerprint with the one your server administrator gave you**
+before trusting it (`ssh-keyscan` only shows what the network answers right now):
+
+```bash
+ssh-keyscan -t ed25519 backup.example.com > known_hosts
+ssh-keygen -lf known_hosts            # prints the SHA256 fingerprint to compare
+```
+
+Use a dedicated account with read-only access to the backup directory. The tool never writes to the server.
+
+**Linux / WSL**
+
+```bash
+mkdir -p reports /var/tmp/pg-restore-check
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /var/tmp/pg-restore-check:/var/tmp/pg-restore-check \
+  -v "$PWD/reports:/reports" \
+  -v "$PWD/sftp-config.yml:/config/application.yml:ro" \
+  -v "$PWD/known_hosts:/config/known_hosts:ro" \
+  -v "$HOME/.ssh/restore-check_ed25519:/config/id_key:ro" \
+  -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml \
+  -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
+  -e SFTP_KEY_FILE=/config/id_key \
+  pg-restore-check
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$root  = (Get-Location).Path -replace '\\','/'
+$posix = '/' + $root.Substring(0,1).ToLower() + $root.Substring(2)
+New-Item -ItemType Directory -Force reports, work | Out-Null
+
+docker run --rm `
+  -v /var/run/docker.sock:/var/run/docker.sock `
+  -v "${root}/work:${posix}/work" `
+  -v "${root}/reports:/reports" `
+  -v "${root}/sftp-config.yml:/config/application.yml:ro" `
+  -v "${root}/known_hosts:/config/known_hosts:ro" `
+  -v "$env:USERPROFILE\.ssh\restore-check_ed25519:/config/id_key:ro" `
+  -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml `
+  -e "PG_RESTORE_CHECK_DOCKER_WORK_DIR=${posix}/work" `
+  -e SFTP_KEY_FILE=/config/id_key `
+  pg-restore-check
+```
+
+A server whose key is missing from, or differs from, `known_hosts` is rejected with a message that names the key's
+fingerprint. `insecure-skip-host-key-check: true` turns the check off (a warning is logged on every run; not
+recommended). Only regular files are considered: symbolic links on the server are skipped.
+
 ### Scheduled mode
 
 Any example above runs continuously (cron schedule, Prometheus metrics on `127.0.0.1:8080/actuator/prometheus`)
@@ -322,6 +406,7 @@ the next run (older than `docker.stale-container-age`, default 1 h).
 | `local` | newest file in `path` matching `pattern` (glob, or `regex:<expr>`) by modification time | Local dir or network share. Used in place, read-only. |
 | `s3` | newest object under `bucket`/`prefix` whose file name matches `pattern` | Credentials from the standard AWS chain (env vars, profile, instance role). `endpoint` + `path-style-access: true` for MinIO. |
 | `http` | one `url`, optionally with `{date}` (`date-format`, falls back `date-lookback-days` days) | HTTPS required, certificate verified. Streams to disk, `max-size`, `download-timeout`, resumes with `Range`. Date from `Last-Modified` or from the file name. |
+| `sftp` | newest regular file in `remote-dir` whose name matches `pattern` | Host key checked against `known-hosts-file`; key (`private-key-file-from-env`) or `password-from-env`. `max-size`, `download-timeout`, `max-retries`. |
 
 Common options: `max-age`, and a checksum from one of `checksum` (value), `checksum-url` or `checksum-suffix`
 (sidecar `<backup>.sha256`; accepts plain hex or `sha256sum` output). A mismatch is a failure and the backup is not
@@ -330,8 +415,8 @@ variable; it is only sent to the origin of `url` and dropped on redirects to oth
 they are. `allow-insecure-http: true` disables the HTTPS requirement (not recommended). Tokens, passwords and query
 strings of URLs are never logged.
 
-Extension points: implement `BackupSource` (e.g. SFTP, or a decorator that decrypts GPG/age files and returns a handle
-to the plain file).
+Extension points: implement `BackupSource` (e.g. a decorator that decrypts GPG/age files and returns a handle to the
+plain file).
 
 ## Postgres versions
 
@@ -455,7 +540,7 @@ database (published on `127.0.0.1` when running on a host, container IP when the
 
 ## Roadmap
 
-* Encrypted backups (GPG, age) and SFTP sources (extension points exist: `BackupSource` decorators).
+* Encrypted backups (GPG, age; extension points exist: `BackupSource` decorators).
 * Physical backups and point-in-time recovery from WAL archives.
 * E-mail and Slack notifiers; Prometheus textfile/pushgateway output for run-once mode.
 * Web UI with run history.
