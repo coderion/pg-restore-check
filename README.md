@@ -2,6 +2,10 @@
   <img src="docs/logo.svg" alt="pg-restore-check logo" width="120">
 </p>
 
+<p align="center">
+  <img src="docs/pg-restore-check-story.gif" alt="Comic: an admin makes backups, production goes down, every restore fails, then pg-restore-check proves the backups work" width="720">
+</p>
+
 # pg-restore-check
 
 Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.
