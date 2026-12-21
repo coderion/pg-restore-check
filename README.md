@@ -355,6 +355,11 @@ comes from a newer major version than the target** (a logical dump does not rest
 error fails the target.
 
 Supported dump formats: `pg_dump -Fc` (custom, recommended), tar, and plain SQL (use `--no-owner` for plain dumps).
+
+`pg_dump -n public` (for example the schema chosen in pgAdmin) writes `CREATE SCHEMA public` into the archive, which a
+fresh database already has. For custom and tar archives the tool skips just that one entry, so such backups restore
+normally. For plain SQL dumps remove the statement or dump without `-n public`, otherwise the restore stops with
+"schema public already exists".
 Physical backups (`pg_basebackup`, WAL archives) are out of scope; note that they only work with the **same major
 version** of Postgres.
 

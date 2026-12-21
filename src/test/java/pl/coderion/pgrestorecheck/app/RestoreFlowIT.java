@@ -254,6 +254,21 @@ class RestoreFlowIT {
         assertThat(report.source().dumpFormat()).isEqualTo("PLAIN");
     }
 
+    /**
+     * {@code pg_dump -n public} (e.g. choosing the schema in pgAdmin) writes {@code CREATE SCHEMA
+     * public} into the archive. A fresh database already has that schema, so the restore has to
+     * drop it first ({@code --clean --if-exists}) instead of failing with "schema already exists".
+     */
+    @Test
+    void dumpThatCreatesThePublicSchemaIsRestored() throws Exception {
+        dump(source16, "db-public.dump", "-Fc", "-n", "public");
+
+        RunReport report = run(baseConfig());
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        assertThat(report.targets().get(0).message()).doesNotContain("already exists");
+    }
+
     @Test
     void tooOldBackupFailsButIsStillRestored() throws Exception {
         Path dump = dump16("db-old.dump");

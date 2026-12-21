@@ -64,6 +64,25 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     static final String DB = "restored";
     static final String USER = "postgres";
     private static final String BACKUP_PATH = "/backup/dump";
+
+    /**
+     * Restores a custom/tar archive without its {@code CREATE SCHEMA public} entry. {@code pg_dump
+     * -n public} (e.g. the schema picked in pgAdmin) writes that entry, but a fresh database
+     * already has the schema, so the restore would stop with "schema public already exists". Only
+     * that one TOC entry is skipped; the schema's comment, privileges and objects are restored. A
+     * failing {@code pg_restore -l} (corrupt archive) aborts the script instead of restoring an
+     * empty list.
+     */
+    private static final String PG_RESTORE_SCRIPT =
+            """
+            set -eo pipefail
+            dump=$1; shift
+            pg_restore -l "$dump" \
+              | { grep -v -E '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - public ' || [ $? -eq 1 ]; } \
+              > /tmp/restore.toc
+            exec pg_restore "$@" -L /tmp/restore.toc "$dump"
+            """;
+
     private static final Logger log = LoggerFactory.getLogger(DockerDatabaseRestorer.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -431,9 +450,11 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             cmd.addAll(target.restoreArgs());
             cmd.addAll(List.of("-f", BACKUP_PATH));
         } else {
+            // pg_restore runs through a small bash wrapper (see PG_RESTORE_SCRIPT); the archive
+            // path is $1 and everything after it is passed to pg_restore unchanged.
+            cmd.addAll(List.of("bash", "-c", PG_RESTORE_SCRIPT, "pg-restore", BACKUP_PATH));
             cmd.addAll(
                     List.of(
-                            "pg_restore",
                             "-h",
                             "127.0.0.1",
                             "-U",
@@ -447,7 +468,6 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                 cmd.addAll(List.of("--jobs", String.valueOf(target.jobs())));
             }
             cmd.addAll(target.restoreArgs());
-            cmd.add(BACKUP_PATH);
         }
         return cmd.toArray(String[]::new);
     }
