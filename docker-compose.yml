@@ -2,6 +2,7 @@
 # WARNING: mounting the Docker socket gives the container control over the host's Docker daemon.
 services:
   pg-restore-check:
+    image: coderion/pg-restore-check
     build: .
     command: ["--pg-restore-check.mode=scheduled"]
     ports:

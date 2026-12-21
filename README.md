@@ -42,7 +42,7 @@ container needs the Docker socket and a few paths that are identical inside and 
 **1. Build the image**
 
 ```bash
-docker build -t pg-restore-check .
+docker build -t coderion/pg-restore-check .
 ```
 
 **2. Run a single check** (run-once is the image's default; the container's exit code is the result: 0 = OK,
@@ -58,7 +58,7 @@ docker run --rm \
   -v "$PWD/my-config.yml:/config/application.yml:ro" \
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml \
   -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 `my-config.yml` is a copy of [examples/application-example.yml](examples/application-example.yml) adapted to your
@@ -72,7 +72,7 @@ the config file. `SPRING_CONFIG_ADDITIONAL_LOCATION` must point to a **file** (o
 docker run -d --name pg-restore-check --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
   ...same -v / -e options as above... \
-  pg-restore-check --pg-restore-check.mode=scheduled
+  coderion/pg-restore-check --pg-restore-check.mode=scheduled
 ```
 
 Scheduled mode requires `schedule` (Spring cron, 6 fields) in the config or `-e PG_RESTORE_CHECK_SCHEDULE="0 0 3 * * *"`;
@@ -121,7 +121,7 @@ code 0, `reports/latest.json` has status `OK`.
 java -jar target/pg-restore-check-0.1.0-SNAPSHOT.jar --spring.config.additional-location=examples/sample-backup/application-sample.yml
 ```
 
-**Docker, Linux / WSL**, after `docker build -t pg-restore-check .`, from the repository root (the backup is used in
+**Docker, Linux / WSL**, after `docker build -t coderion/pg-restore-check .`, from the repository root (the backup is used in
 place, so it is mounted at the same path on both sides):
 
 ```bash
@@ -134,7 +134,7 @@ docker run --rm \
   -e SPRING_CONFIG_ADDITIONAL_LOCATION="file:$PWD/examples/sample-backup/application-sample.yml" \
   -e PG_RESTORE_CHECK_SOURCE_PATH="$PWD/examples/sample-backup" \
   -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 **Docker, Windows (PowerShell)**, Docker Desktop with Linux containers, from the repository root. `$posix` turns
@@ -153,7 +153,7 @@ docker run --rm `
   -e "SPRING_CONFIG_ADDITIONAL_LOCATION=file:${posix}/examples/sample-backup/application-sample.yml" `
   -e "PG_RESTORE_CHECK_SOURCE_PATH=${posix}/examples/sample-backup" `
   -e "PG_RESTORE_CHECK_DOCKER_WORK_DIR=${posix}/work" `
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 In Git Bash the same works with `MSYS_NO_PATHCONV=1` set and the folders given as `C:/...:/c/...` pairs.
@@ -199,7 +199,7 @@ docker run --rm \
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml \
   -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
   -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 **Windows (PowerShell)**
@@ -219,7 +219,7 @@ docker run --rm `
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml `
   -e "PG_RESTORE_CHECK_DOCKER_WORK_DIR=${posix}/work" `
   -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY `
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 Only the config file and the work directory are mounted: nothing else is needed because the backup is downloaded.
@@ -268,7 +268,7 @@ docker run --rm \
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml \
   -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
   -e BACKUP_TOKEN \
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 **Windows (PowerShell)**
@@ -287,7 +287,7 @@ docker run --rm `
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml `
   -e "PG_RESTORE_CHECK_DOCKER_WORK_DIR=${posix}/work" `
   -e BACKUP_TOKEN `
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 Plain `http://` URLs are rejected unless `allow-insecure-http: true` is set (not recommended). Tokens and query strings
@@ -349,7 +349,7 @@ docker run --rm \
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml \
   -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
   -e SFTP_KEY_FILE=/config/id_key \
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 **Windows (PowerShell)**
@@ -369,7 +369,7 @@ docker run --rm `
   -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml `
   -e "PG_RESTORE_CHECK_DOCKER_WORK_DIR=${posix}/work" `
   -e SFTP_KEY_FILE=/config/id_key `
-  pg-restore-check
+  coderion/pg-restore-check
 ```
 
 A server whose key is missing from, or differs from, `known_hosts` is rejected with a message that names the key's
