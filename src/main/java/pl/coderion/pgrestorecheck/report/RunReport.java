@@ -42,12 +42,42 @@ public record RunReport(
             Long restoreMs,
             String message,
             List<String> warnings,
-            List<CheckResult> checks) {
+            List<CheckResult> checks,
+            List<TableCount> tables) {
+
+        /** Report of a target without a table list (e.g. when the restore failed). */
+        public TargetReport(
+                String name,
+                String image,
+                boolean ok,
+                String serverVersion,
+                Long startupMs,
+                Long restoreMs,
+                String message,
+                List<String> warnings,
+                List<CheckResult> checks) {
+            this(
+                    name,
+                    image,
+                    ok,
+                    serverVersion,
+                    startupMs,
+                    restoreMs,
+                    message,
+                    warnings,
+                    checks,
+                    List.of());
+        }
 
         public long failedChecks() {
             return checks.stream().filter(c -> c.status() == CheckStatus.FAILED).count();
         }
     }
+
+    /**
+     * Exact row count of one table right after the restore ({@code null}: could not be counted).
+     */
+    public record TableCount(String schema, String name, Long rows) {}
 
     public long failedChecks() {
         return targets.stream().mapToLong(TargetReport::failedChecks).sum();

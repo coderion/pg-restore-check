@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import pl.coderion.pgrestorecheck.check.CheckResult;
 import pl.coderion.pgrestorecheck.check.CheckStatus;
 import pl.coderion.pgrestorecheck.report.RunReport.SourceReport;
+import pl.coderion.pgrestorecheck.report.RunReport.TableCount;
 import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,6 +96,53 @@ class HtmlReportRendererTest {
                         "<a href=\"https://www.coderion.pl\" rel=\"noopener noreferrer\">"
                                 + "coderion.pl</a></footer>");
         assertThat(html.split("https://", -1)).hasSize(2); // the single href above
+    }
+
+    @Test
+    void tableListIsACollapsedDetailsSectionWithEscapedNamesAndTotals() {
+        RunReport base = report(RunStatus.OK, "ok");
+        TargetReport t = base.targets().get(0);
+        var withTables =
+                new TargetReport(
+                        t.name(),
+                        t.image(),
+                        t.ok(),
+                        t.serverVersion(),
+                        t.startupMs(),
+                        t.restoreMs(),
+                        t.message(),
+                        t.warnings(),
+                        t.checks(),
+                        List.of(
+                                new TableCount("public", "patients", 1_500L),
+                                new TableCount("public", "visits", 2_000_000L),
+                                new TableCount("app", "<b>evil</b>", null)));
+        var r =
+                new RunReport(
+                        base.runId(),
+                        base.startedAt(),
+                        base.finishedAt(),
+                        base.durationMs(),
+                        base.status(),
+                        base.problems(),
+                        base.source(),
+                        List.of(withTables));
+
+        String html = HtmlReportRenderer.render(r);
+
+        assertThat(html)
+                .contains("<details>\n<summary>Tables (3) · 2,001,500 rows in total</summary>")
+                .doesNotContain("<details open")
+                .contains("<td>patients</td><td class=\"num\">1,500</td>")
+                .contains("<td>visits</td><td class=\"num\">2,000,000</td>")
+                .contains("<td>&lt;b&gt;evil&lt;/b&gt;</td><td class=\"num\">n/a</td>")
+                .doesNotContain("<b>evil</b>");
+    }
+
+    @Test
+    void noTableListMeansNoDetailsSection() {
+        assertThat(HtmlReportRenderer.render(report(RunStatus.OK, "ok")))
+                .doesNotContain("<details");
     }
 
     @Test

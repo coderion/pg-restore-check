@@ -234,6 +234,9 @@ class RestoreFlowIT {
                                     8); // connectivity + 2 table-rows + freshness + sql + fk + idx
                     // + constr
                     assertThat(t.warnings()).isEmpty();
+                    assertThat(t.tables())
+                            .extracting(c -> c.schema() + "." + c.name() + "=" + c.rows())
+                            .containsExactly("public.patients=1500", "public.visits=3000");
                 });
         assertThat(report.targets().get(0).serverVersion()).startsWith("16.");
         assertThat(report.targets().get(1).serverVersion()).startsWith("17.");

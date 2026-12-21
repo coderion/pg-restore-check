@@ -9,6 +9,7 @@ import java.util.Locale;
 import pl.coderion.pgrestorecheck.check.CheckResult;
 import pl.coderion.pgrestorecheck.check.CheckStatus;
 import pl.coderion.pgrestorecheck.report.RunReport.SourceReport;
+import pl.coderion.pgrestorecheck.report.RunReport.TableCount;
 import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 
 /**
@@ -50,6 +51,7 @@ public final class HtmlReportRenderer {
             code{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;\
             word-break:break-all}
             ul{margin:4px 0;padding-left:20px}
+            details{margin:12px 0}summary{cursor:pointer;font-weight:600;padding:4px 0}
             footer{margin-top:32px;font-size:13px}
             footer a{color:inherit;text-decoration:underline dotted}
             """;
@@ -185,8 +187,46 @@ public final class HtmlReportRenderer {
         List<CheckResult> checks = t.checks();
         if (checks == null || checks.isEmpty()) {
             h.append("<p class=\"muted\">No checks were run.</p>\n");
+        } else {
+            checks(h, checks);
+        }
+        tables(h, t.tables());
+    }
+
+    /** Collapsed by default: a database can have thousands of tables. */
+    private static void tables(StringBuilder h, List<TableCount> tables) {
+        if (tables == null || tables.isEmpty()) {
             return;
         }
+        long total = 0;
+        for (TableCount t : tables) {
+            total += t.rows() == null ? 0 : t.rows();
+        }
+        h.append("<details>\n<summary>Tables (")
+                .append(tables.size())
+                .append(") · ")
+                .append(count(total))
+                .append(" rows in total</summary>\n")
+                .append("<table>\n<tr><th>Schema</th><th>Table</th><th>Rows</th></tr>\n");
+        for (TableCount t : tables) {
+            h.append("<tr><td>")
+                    .append(esc(t.schema()))
+                    .append("</td><td>")
+                    .append(esc(t.name()))
+                    .append("</td><td class=\"num\">")
+                    .append(t.rows() == null ? "n/a" : count(t.rows()))
+                    .append("</td></tr>\n");
+        }
+        h.append("</table>\n<p class=\"muted\">Exact <code>count(*)</code> taken right after the ")
+                .append("restore. Partitions are included in their parent table.</p>\n")
+                .append("</details>\n");
+    }
+
+    private static String count(long n) {
+        return String.format(Locale.ROOT, "%,d", n);
+    }
+
+    private static void checks(StringBuilder h, List<CheckResult> checks) {
         h.append("<table>\n<tr><th>Check</th><th>Result</th><th>Time</th><th>Details</th></tr>\n");
         for (CheckResult c : checks) {
             String status = c.status() == CheckStatus.PASSED ? "PASSED" : "FAILED";

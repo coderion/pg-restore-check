@@ -19,6 +19,7 @@ import pl.coderion.pgrestorecheck.check.CheckResult;
 import pl.coderion.pgrestorecheck.check.CheckRunner;
 import pl.coderion.pgrestorecheck.check.CheckStatus;
 import pl.coderion.pgrestorecheck.check.HistoryStore;
+import pl.coderion.pgrestorecheck.check.TableInventory;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 import pl.coderion.pgrestorecheck.metrics.RestoreCheckMetrics;
@@ -26,6 +27,7 @@ import pl.coderion.pgrestorecheck.notify.NotificationDispatcher;
 import pl.coderion.pgrestorecheck.report.ReportWriter;
 import pl.coderion.pgrestorecheck.report.RunReport;
 import pl.coderion.pgrestorecheck.report.RunReport.SourceReport;
+import pl.coderion.pgrestorecheck.report.RunReport.TableCount;
 import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 import pl.coderion.pgrestorecheck.report.RunStatus;
 import pl.coderion.pgrestorecheck.restore.DatabaseRestorer;
@@ -196,6 +198,7 @@ public class RestoreCheckService {
         try (RestoredDatabase db = restorer.restore(target, backup, dump, runId)) {
             log.info("Restored in {} ms; running {} checks", db.restoreMillis(), checks.size());
             List<CheckResult> results;
+            List<TableCount> tables;
             try (Connection conn = db.connect()) {
                 CheckContext ctx =
                         new CheckContext(
@@ -205,6 +208,7 @@ public class RestoreCheckService {
                                 props.docker().checkTimeout());
                 results = checkRunner.run(checks, ctx);
                 rowCounts.put(target.name(), ctx.observedRowCounts());
+                tables = TableInventory.collect(conn, props.docker().checkTimeout());
             }
             boolean ok = results.stream().allMatch(r -> r.status() == CheckStatus.PASSED);
             return new TargetReport(
@@ -216,7 +220,8 @@ public class RestoreCheckService {
                     db.restoreMillis(),
                     ok ? "restored and verified" : "restored, but checks failed",
                     db.warnings(),
-                    results);
+                    results,
+                    tables);
         } catch (RestoreException e) {
             log.error("Restore into '{}' failed: {}", target.name(), e.getMessage());
             return new TargetReport(
