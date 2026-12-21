@@ -1,0 +1,79 @@
+# Reports, metrics and notifications
+
+Back to the [README](../README.md) · [Configuration](configuration.md) · [Examples](examples.md)
+
+Every run produces a report. In `scheduled` mode it also updates Prometheus metrics, and failures can be sent to
+Google Chat.
+
+## Reports
+
+Reports are written to `report-dir` (`./reports` by default; the Docker image uses `/reports`).
+
+| File | For | Contents |
+|---|---|---|
+| `report-<time>-<id>.html`, `latest.html` | people | status, backup details, restore time per target, a table of every check and, per target, a collapsible list of all tables with exact row counts |
+| `report-<time>-<id>.json`, `latest.json` | machines | the same data (the table list is under `tables`) |
+| `history.json` | the tool | previous successful runs, used by `max-drop-percent` and to restore the "last success" metric after a restart |
+
+The HTML report is one self-contained file (no scripts, no external resources, all values escaped), so it can be
+opened from disk, attached to an e-mail or served as a static file. Row counts are exact `count(*)` taken right after
+the restore.
+
+The **exit code** of a run-once check is the short answer: `0` = OK, `1` = the backup or a check failed,
+`2` = configuration or environment error (for example Docker is not reachable).
+
+Example JSON report (shortened):
+
+```json
+{
+  "runId" : "3f9a1c2e",
+  "status" : "OK",
+  "durationMs" : 61342,
+  "problems" : [ ],
+  "source" : {
+    "type" : "http", "file" : "db-latest.dump", "sizeBytes" : 104857600,
+    "ageSeconds" : 5400, "sha256" : "2cf24d...", "checksumVerified" : true,
+    "dumpFormat" : "CUSTOM", "dumpServerVersion" : "16.4 (Debian 16.4-1.pgdg120+2)"
+  },
+  "targets" : [ {
+    "name" : "production", "image" : "postgres:16.4", "ok" : true, "serverVersion" : "16.4",
+    "startupMs" : 3120, "restoreMs" : 41230, "warnings" : [ ],
+    "checks" : [
+      { "name" : "connectivity", "status" : "PASSED", "durationMs" : 12, "message" : "connected to 'restored'" },
+      { "name" : "table-rows: patients", "status" : "PASSED", "durationMs" : 35, "message" : "1500 rows (previous run: 1498)" }
+    ]
+  } ]
+}
+```
+
+## Prometheus metrics
+
+Available in `scheduled` mode at `/actuator/prometheus`.
+
+| Metric | Meaning |
+|---|---|
+| `pg_restore_check_last_status` | 1 = last run OK, 0 = failed, -1 = no run yet |
+| `pg_restore_check_last_success_timestamp_seconds` | Unix time of the last success (survives restarts) |
+| `pg_restore_check_last_run_timestamp_seconds` | Unix time of the last run |
+| `pg_restore_check_backup_age_seconds` / `_backup_size_bytes` | age and size of the backup used |
+| `pg_restore_check_restore_duration_seconds{target}` | restore time = your measured RTO |
+| `pg_restore_check_failed_checks{target}` / `_failed_checks_total_count` | failed checks |
+
+Alert ideas: `pg_restore_check_last_status == 0`, or
+`time() - pg_restore_check_last_success_timestamp_seconds > 8 * 86400` (also catches "the check stopped running").
+
+Never expose the metrics port publicly.
+
+## Google Chat
+
+`notify.google-chat-webhook-env` names the environment variable that holds the webhook URL (the URL itself never goes
+into the config file or the logs). Failures are always sent, successes only with `notify.on-success: true`.
+
+```yaml
+pg-restore-check:
+  notify:
+    google-chat-webhook-env: GCHAT_WEBHOOK
+    on-success: false
+```
+
+To add e-mail or Slack, implement `Notifier` and register it as a Spring bean.
