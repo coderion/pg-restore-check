@@ -52,12 +52,16 @@ Available in `scheduled` mode at `/actuator/prometheus`.
 
 | Metric | Meaning |
 |---|---|
-| `pg_restore_check_last_status` | 1 = last run OK, 0 = failed, -1 = no run yet |
+| `pg_restore_check_last_status` | 1 = last run OK, 0 = failed (checks failed or the run errored), -1 = no run yet |
 | `pg_restore_check_last_success_timestamp_seconds` | Unix time of the last success (survives restarts) |
 | `pg_restore_check_last_run_timestamp_seconds` | Unix time of the last run |
 | `pg_restore_check_backup_age_seconds` / `_backup_size_bytes` | age and size of the backup used |
 | `pg_restore_check_restore_duration_seconds{target}` | restore time = your measured RTO |
 | `pg_restore_check_failed_checks{target}` / `_failed_checks_total_count` | failed checks |
+
+> **Note:** the metric follows the Prometheus convention for health gauges (like `up`): **1 is healthy, 0 is
+> broken**. This is the opposite of the process exit code in `run-once` mode (0 = OK, 1 = FAILED, 2 = ERROR).
+> The metric does not distinguish FAILED from ERROR; both are 0. See the report for the details.
 
 Alert ideas: `pg_restore_check_last_status == 0`, or
 `time() - pg_restore_check_last_success_timestamp_seconds > 8 * 86400` (also catches "the check stopped running").

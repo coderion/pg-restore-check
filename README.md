@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.svg" alt="pg-restore-check logo" width="120">
+</p>
+
 # pg-restore-check
 
 Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.
