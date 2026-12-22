@@ -1,0 +1,59 @@
+name: docker-publish
+
+# Publishes coderion/pg-restore-check to Docker Hub when a version tag (v1.2.3) is pushed.
+# Needs two repository secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a Docker Hub access token
+# with read & write scope for the coderion namespace, not the account password).
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:   # manual run: publishes an image tagged with the commit sha only
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: coderion/pg-restore-check
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # v1.2.3 -> pom version 1.2.3, so the jar baked into the image carries the release version.
+      # Only changes the checkout on the runner, nothing is committed back.
+      - name: Set the pom.xml version from the tag
+        if: github.ref_type == 'tag'
+        run: mvn -B -q versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # v1.2.3 -> 1.2.3, 1.2, 1 and latest; a manual run -> sha-<commit> only
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha,format=short,enable=${{ github.ref_type != 'tag' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

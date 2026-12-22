@@ -28,3 +28,18 @@ build: add spotless-maven-plugin
 Implement `Check`, and register a `CheckProvider` bean that creates it from a `checks:` entry
 (see `BuiltInCheckProvider`). Adding a notifier or a backup source works the same way via `Notifier` /
 `BackupSource`.
+
+## Releasing the Docker image
+
+The image `coderion/pg-restore-check` is published to Docker Hub by the `docker-publish` workflow when a version tag
+is pushed:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The tag `v0.1.0` produces the image tags `0.1.0`, `0.1`, `0` and `latest` (linux/amd64 and linux/arm64). One-time
+setup: add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with
+read & write scope, never the account password). Running the workflow by hand from the Actions tab publishes only an
+`sha-<commit>` tag.
