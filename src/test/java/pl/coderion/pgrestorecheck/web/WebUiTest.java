@@ -151,7 +151,8 @@ class WebUiTest {
                 .contains("Problems")
                 .contains("&lt;b&gt;bad&lt;/b&gt; restore")
                 .doesNotContain("<b>bad</b>")
-                .contains("href=\"/ui\"");
+                .contains("href=\"/ui\"")
+                .contains("href=\"/api/runs/" + failedId + "\"");
     }
 
     @Test

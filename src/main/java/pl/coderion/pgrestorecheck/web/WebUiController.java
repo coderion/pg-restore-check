@@ -58,7 +58,7 @@ class WebUiController {
     ResponseEntity<String> run(@PathVariable String id) {
         return store.find(id)
                 .map(Stored::report)
-                .map(r -> page(HtmlReportRenderer.render(r, "/ui")))
+                .map(r -> page(HtmlReportRenderer.render(r, "/ui", "/api/runs/" + id)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 

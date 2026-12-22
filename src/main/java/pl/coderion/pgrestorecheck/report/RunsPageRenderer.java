@@ -10,7 +10,6 @@ import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 import static pl.coderion.pgrestorecheck.report.HtmlReportRenderer.badge;
 import static pl.coderion.pgrestorecheck.report.HtmlReportRenderer.duration;
 import static pl.coderion.pgrestorecheck.report.HtmlReportRenderer.esc;
-import static pl.coderion.pgrestorecheck.report.HtmlReportRenderer.instant;
 
 /**
  * Renders the list of recent runs as one self-contained HTML page: no scripts, no external
@@ -29,6 +28,19 @@ public final class RunsPageRenderer {
 
     private RunsPageRenderer() {}
 
+    /** docs/logo.svg, inline so that the page stays self-contained. */
+    private static final String LOGO =
+            """
+            <svg viewBox="58 60 158 158" width="32" height="32" aria-hidden="true" \
+            style="vertical-align:middle;margin-right:10px">\
+            <path d="M68 88v80a60 18 0 0 0 120 0v-80z" fill="#336a9a"/>\
+            <path d="M68 128a60 18 0 0 0 120 0" fill="none" stroke="#a9cdea" stroke-width="5"/>\
+            <ellipse cx="128" cy="88" rx="60" ry="18" fill="#5b9bd0"/>\
+            <circle cx="168" cy="166" r="32" fill="#fff" fill-opacity=".92" stroke="#3b82c4" stroke-width="10"/>\
+            <path d="M154 167l10 10l19-21" fill="none" stroke="#2e9e5b" stroke-width="9" \
+            stroke-linecap="round" stroke-linejoin="round"/></svg>\
+            """;
+
     /**
      * @param runs newest first
      * @param detailsPrefix prefix of the link to one run; the report id is appended
@@ -40,12 +52,14 @@ public final class RunsPageRenderer {
         h.append("<meta http-equiv=\"refresh\" content=\"60\">\n");
         h.append(
                 "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; "
-                        + "style-src 'unsafe-inline'\">\n");
+                        + "style-src 'unsafe-inline'; "
+                        + BrowserTime.CSP_SOURCE
+                        + "\">\n");
         h.append("<title>pg-restore-check: runs</title>\n<style>")
                 .append(HtmlReportRenderer.CSS)
                 .append(EXTRA_CSS)
                 .append("</style>\n</head>\n<body>\n<main>\n");
-        h.append("<h1>Backup restore checks</h1>\n");
+        h.append("<h1>").append(LOGO).append("Backup restore checks</h1>\n");
 
         if (runs.isEmpty()) {
             h.append(
@@ -56,8 +70,10 @@ public final class RunsPageRenderer {
         }
         h.append("<footer class=\"muted\">Showing the ")
                 .append(runs.size())
-                .append(" most recent run(s) · refreshes every minute</footer>\n");
-        h.append("</main>\n</body>\n</html>\n");
+                .append(" most recent run(s) · refreshes every minute · <a href=\"")
+                .append(HtmlReportRenderer.HOME_URL)
+                .append("\" rel=\"noopener noreferrer\">coderion.pl</a></footer>\n");
+        h.append("</main>\n").append(BrowserTime.tag()).append("</body>\n</html>\n");
         return h.toString();
     }
 
@@ -84,12 +100,12 @@ public final class RunsPageRenderer {
     }
 
     private static void table(StringBuilder h, List<Stored> runs, String detailsPrefix) {
-        h.append("<table>\n<tr><th>Started (UTC)</th><th>Status</th><th>Took</th><th>Backup</th>")
+        h.append("<table>\n<tr><th>Started</th><th>Status</th><th>Took</th><th>Backup</th>")
                 .append("<th>Targets</th><th>Failed checks</th><th></th></tr>\n");
         for (Stored s : runs) {
             RunReport r = s.report();
             h.append("<tr><td>")
-                    .append(esc(instant(r.startedAt())))
+                    .append(BrowserTime.element(r.startedAt()))
                     .append("</td><td>")
                     .append(badge(r.status().name()))
                     .append(reason(r))

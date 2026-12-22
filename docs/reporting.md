@@ -74,9 +74,13 @@ pg-restore-check:
 | Path | Contents |
 |---|---|
 | `/ui` | the recent runs, newest first: status, time, duration, backup and age, targets, failed checks. Refreshes itself every minute |
-| `/ui/runs/{id}` | the full report of one run (the same page as the HTML report) |
+| `/ui/runs/{id}` | the full report of one run (the same page as the HTML report), with a link to its JSON |
 | `/api/runs?limit=20` | the recent runs as JSON (id, status, times, backup, failed checks) |
 | `/api/runs/{id}` | the stored JSON report of one run |
+
+The pages show times in the time zone of your browser. That is done by one small inline script, the only one the
+Content-Security-Policy allows (by its hash); without JavaScript the times are shown in UTC. The JSON API and the
+report files always use UTC.
 
 The ids are the report file names without the extension (`report-20261222T030000Z-3f9a1c2e`). Anything that is not
 exactly such a name is answered with 404, so no other file can be reached through the UI.

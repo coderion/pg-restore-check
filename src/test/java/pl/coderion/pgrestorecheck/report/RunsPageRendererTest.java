@@ -46,15 +46,20 @@ class RunsPageRendererTest {
     }
 
     @Test
-    void isAPlainPageWithoutScriptsOrExternalResources() {
+    void hasOnlyItsOwnScriptAndNoExternalResources() {
         String html = RunsPageRenderer.render(List.of(), NOW, "/ui/runs/");
 
         assertThat(html)
                 .contains("No runs yet")
                 .contains("default-src 'none'")
-                .doesNotContain("<script")
+                .containsOnlyOnce("<script")
+                .contains("script-src 'sha256-")
                 .doesNotContain("http://")
-                .doesNotContain("https://");
+                .doesNotContain("src=")
+                // the only address is the footer link; nothing is loaded from it
+                .containsOnlyOnce("https://")
+                .contains("href=\"https://www.coderion.pl\"")
+                .contains("<h1><svg ");
     }
 
     @Test
@@ -78,10 +83,37 @@ class RunsPageRendererTest {
     }
 
     @Test
+    void timesAreMarkedForTheBrowserInTheUiButNotInReportFiles() {
+        var r = report("run00005", NOW, RunStatus.OK);
+        String time = "<time datetime=\"2026-12-22T12:00:00Z\">2026-12-22 12:00:00 UTC</time>";
+
+        assertThat(RunsPageRenderer.render(List.of(stored("id", r)), NOW, "/ui/runs/"))
+                .contains(time);
+        assertThat(HtmlReportRenderer.render(r, "/ui", null)).contains(time).contains("<script>");
+        assertThat(HtmlReportRenderer.render(r)).doesNotContain("<time").doesNotContain("<script");
+    }
+
+    @Test
+    void thePolicyAllowsExactlyTheScriptThatIsSent() throws Exception {
+        String html = RunsPageRenderer.render(List.of(), NOW, "/ui/runs/");
+        String script = html.substring(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+        String hash =
+                java.util.Base64.getEncoder()
+                        .encodeToString(
+                                java.security.MessageDigest.getInstance("SHA-256")
+                                        .digest(
+                                                script.getBytes(
+                                                        java.nio.charset.StandardCharsets.UTF_8)));
+
+        assertThat(html).contains("script-src 'sha256-" + hash + "'");
+    }
+
+    @Test
     void theDetailPageLinksBackToTheList() {
         var r = report("run00004", NOW, RunStatus.OK);
 
-        assertThat(HtmlReportRenderer.render(r, "/ui"))
+        assertThat(HtmlReportRenderer.render(r, "/ui", "/api/runs/the-id"))
+                .contains("href=\"/api/runs/the-id\">JSON</a>")
                 .contains("href=\"/ui\"")
                 .contains("All runs");
         assertThat(HtmlReportRenderer.render(r)).doesNotContain("All runs");
