@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/coderion/pg-restore-check/compare/v0.12.0...v1.0.0) (2026-12-22)
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([c5c1215](https://github.com/coderion/pg-restore-check/commit/c5c1215f9e028980eb22a34c558388cc0fb04e7b))
+
 ## [0.12.0](https://github.com/coderion/pg-restore-check/compare/v0.11.0...v0.12.0) (2026-12-22)
 
 
