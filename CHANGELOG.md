@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.10.0](https://github.com/coderion/pg-restore-check/compare/v0.9.2...v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **metrics:** expose row counts of configured tables as pg_restore_check_table_rows ([2faf769](https://github.com/coderion/pg-restore-check/commit/2faf7698b06106a264ee189593e3cb1ba4c44c51))
+
+
+### Bug Fixes
+
+* **ci:** drop the component name from release-please tags so they are plain vX.Y.Z ([653dd33](https://github.com/coderion/pg-restore-check/commit/653dd339dcf297a965dce7372e2daeb5a9e5ed82))
+
+
+### Documentation
+
+* use the Docker Hub image in the quick start and link sample reports ([6782f75](https://github.com/coderion/pg-restore-check/commit/6782f754204d2ceab27b11e5da8986e367a40047))
+* use the Docker Hub image in the quick start and link sample reports ([18f95ea](https://github.com/coderion/pg-restore-check/commit/18f95ead41ab595f8ac185e352a533a219083ae0))
+
 ## [0.9.2](https://github.com/coderion/pg-restore-check/compare/pg-restore-check-v0.9.1...pg-restore-check-v0.9.2) (2026-12-22)
 
 
