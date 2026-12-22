@@ -25,7 +25,7 @@ public final class HtmlReportRenderer {
     /** The only link in the page: a plain, discreet anchor in the footer. */
     private static final String HOME_URL = "https://www.coderion.pl";
 
-    private static final String CSS =
+    static final String CSS =
             """
             :root{color-scheme:light dark;--ok:#1a7f37;--bad:#cf222e;--err:#9a6700;--mut:#6e7781;\
             --line:#d0d7de;--bg:#fff;--fg:#1f2328;--card:#f6f8fa}
@@ -54,11 +54,19 @@ public final class HtmlReportRenderer {
             details{margin:12px 0}summary{cursor:pointer;font-weight:600;padding:4px 0}
             footer{margin-top:32px;font-size:13px}
             footer a{color:inherit;text-decoration:underline dotted}
+            .back{font-size:13px;margin:0 0 8px}.back a{color:inherit}
             """;
 
     private HtmlReportRenderer() {}
 
     public static String render(RunReport r) {
+        return render(r, null);
+    }
+
+    /**
+     * @param backHref when not {@code null}, a link back to the list of runs is added on top
+     */
+    public static String render(RunReport r, String backHref) {
         StringBuilder h = new StringBuilder(8192);
         String title = "pg-restore-check: " + r.status() + " (" + TIME.format(r.startedAt()) + ")";
         h.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -71,6 +79,11 @@ public final class HtmlReportRenderer {
                 .append("</title>\n<style>")
                 .append(CSS)
                 .append("</style>\n</head>\n<body>\n<main>\n");
+        if (backHref != null) {
+            h.append("<p class=\"back\"><a href=\"")
+                    .append(esc(backHref))
+                    .append("\">← All runs</a></p>\n");
+        }
 
         h.append("<h1>Backup restore check ")
                 .append(badge(r.status().name()))
@@ -254,11 +267,11 @@ public final class HtmlReportRenderer {
                 .append("</td></tr>\n");
     }
 
-    private static String badge(String status) {
+    static String badge(String status) {
         return "<span class=\"badge " + status + "\">" + esc(status) + "</span>";
     }
 
-    private static String instant(Instant i) {
+    static String instant(Instant i) {
         return i == null ? null : TIME.format(i);
     }
 

@@ -27,9 +27,19 @@ public class ReportWriter {
     private final ObjectMapper mapper =
             JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
     private final Path dir;
+    private final int keep;
 
     public ReportWriter(Path dir) {
+        this(dir, 0);
+    }
+
+    /**
+     * @param keep how many of the newest reports to keep; older ones are deleted after every write.
+     *     {@code 0} keeps everything
+     */
+    public ReportWriter(Path dir, int keep) {
         this.dir = dir;
+        this.keep = keep;
     }
 
     public ObjectMapper mapper() {
@@ -48,6 +58,7 @@ public class ReportWriter {
             mapper.writeValue(file.toFile(), report);
             Files.copy(file, dir.resolve("latest.json"), StandardCopyOption.REPLACE_EXISTING);
             writeHtml(report, base);
+            ReportFiles.prune(dir, keep);
             return file;
         } catch (IOException | RuntimeException e) {
             log.error("Could not write the report to {}: {}", dir, e.getMessage());

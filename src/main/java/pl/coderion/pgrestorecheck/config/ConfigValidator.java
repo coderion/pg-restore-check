@@ -57,7 +57,41 @@ public final class ConfigValidator {
             errors.add(
                     "schedule: a valid Spring cron expression (6 fields) is required in scheduled mode");
         }
+        if (p.keepReports() < 0) {
+            errors.add("keep-reports must be >= 0 (0 keeps every report)");
+        }
+        validateWeb(p, errors);
         return errors;
+    }
+
+    private static void validateWeb(RestoreCheckProperties p, List<String> errors) {
+        var web = p.web();
+        var auth = web.auth();
+        boolean hasUser = auth.username() != null && !auth.username().isBlank();
+        boolean hasPassword = auth.passwordFromEnv() != null && !auth.passwordFromEnv().isBlank();
+        if (auth.enabled()) {
+            if (!hasUser || !hasPassword) {
+                errors.add(
+                        "web.auth.enabled needs both web.auth.username and web.auth.password-from-env");
+            }
+            if (!web.enabled()) {
+                errors.add("web.auth.enabled needs web.enabled: true");
+            }
+        } else if (hasUser || hasPassword) {
+            // credentials that are configured but not applied would leave the UI open by mistake
+            errors.add(
+                    "web.auth.username / password-from-env are set but web.auth.enabled is false:"
+                            + " set web.auth.enabled: true to require a login");
+        }
+        if (!web.enabled()) {
+            return;
+        }
+        if (p.mode() != Mode.SCHEDULED) {
+            errors.add("web.enabled needs mode: scheduled (run-once never starts a web server)");
+        }
+        if (web.recentRuns() < 1 || web.recentRuns() > 1000) {
+            errors.add("web.recent-runs must be between 1 and 1000");
+        }
     }
 
     public static void validate(RestoreCheckProperties p) {

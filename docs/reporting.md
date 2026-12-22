@@ -46,6 +46,50 @@ Example JSON report (shortened):
 }
 ```
 
+### Keeping the report directory small
+
+Reports are never deleted unless you ask for it: set `keep-reports: 100` to keep the 100 newest and delete older ones
+(JSON and HTML together) after every run. `latest.*` and `history.json` are never touched, and neither is any other
+file in the directory. The default `0` keeps everything.
+
+## Web UI
+
+In `scheduled` mode the tool can show the history of its runs in a browser. The page is served by the same process
+(port 8080 of the Docker image), reads the reports from `report-dir` and has no database, so the history is exactly
+what is in that directory, including runs from before you switched the UI on.
+
+```yaml
+pg-restore-check:
+  mode: scheduled
+  schedule: "0 0 3 * * *"
+  keep-reports: 100
+  web:
+    enabled: true
+    auth:
+      enabled: true                    # optional, off by default: ask for a login
+      username: admin
+      password-from-env: UI_PASSWORD   # the variable holds the password
+```
+
+| Path | Contents |
+|---|---|
+| `/ui` | the recent runs, newest first: status, time, duration, backup and age, targets, failed checks. Refreshes itself every minute |
+| `/ui/runs/{id}` | the full report of one run (the same page as the HTML report) |
+| `/api/runs?limit=20` | the recent runs as JSON (id, status, times, backup, failed checks) |
+| `/api/runs/{id}` | the stored JSON report of one run |
+
+The ids are the report file names without the extension (`report-20261222T030000Z-3f9a1c2e`). Anything that is not
+exactly such a name is answered with 404, so no other file can be reached through the UI.
+
+**Security.** The pages show table names, error messages and file names of your environment.
+* The UI is off unless you enable it, and `/actuator` (health, metrics) is not covered by its password.
+* Switch on `web.auth.enabled` (with `username` and `password-from-env`) to require HTTP Basic authentication.
+  Without it anyone who can reach the port sees everything. The password travels with every request,
+  so put TLS in front of it (a reverse proxy) as soon as the UI is reachable over a network. There is no limit on
+  failed attempts.
+* Do not publish the port on the internet. Publish it on a private interface (`-p 127.0.0.1:8080:8080`) and let a
+  reverse proxy or VPN do the rest.
+
 ## Prometheus metrics
 
 Available in `scheduled` mode at `/actuator/prometheus`.

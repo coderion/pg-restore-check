@@ -19,6 +19,7 @@ import pl.coderion.pgrestorecheck.metrics.RestoreCheckMetrics;
 import pl.coderion.pgrestorecheck.notify.GoogleChatNotifier;
 import pl.coderion.pgrestorecheck.notify.NotificationDispatcher;
 import pl.coderion.pgrestorecheck.notify.Notifier;
+import pl.coderion.pgrestorecheck.report.ReportStore;
 import pl.coderion.pgrestorecheck.report.ReportWriter;
 import pl.coderion.pgrestorecheck.restore.DatabaseRestorer;
 import pl.coderion.pgrestorecheck.restore.DockerClientFactory;
@@ -65,7 +66,12 @@ public class AppConfiguration {
 
     @Bean
     ReportWriter reportWriter(RestoreCheckProperties props) {
-        return new ReportWriter(props.reportDir());
+        return new ReportWriter(props.reportDir(), props.keepReports());
+    }
+
+    @Bean
+    ReportStore reportStore(RestoreCheckProperties props) {
+        return new ReportStore(props.reportDir());
     }
 
     @Bean

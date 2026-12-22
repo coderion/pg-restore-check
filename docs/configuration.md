@@ -25,6 +25,7 @@ pg-restore-check:
   mode: run-once                # run-once (default): check once and exit | scheduled: keep running
   schedule: "0 0 3 * * *"       # scheduled mode only: Spring cron (6 fields), here every day at 03:00
   report-dir: ./reports         # where reports are written
+  # keep-reports: 100            # delete older reports; 0 (default) keeps everything
 
   # --- where the backup comes from (required) ------------------------------------------
   source:
@@ -97,6 +98,19 @@ from that variable at run time and is never logged.
 | `schedule-zone` | system zone | time zone of the schedule, e.g. `Europe/Warsaw` |
 | `run-on-startup` | `false` | `scheduled` mode: also run once right after start, so you see a result without waiting for the first cron tick (every restart then triggers a full restore) |
 | `report-dir` | `./reports` | where reports and `history.json` are written (the Docker image uses `/reports`) |
+| `keep-reports` | `0` | keep only this many of the newest reports (JSON and HTML) and delete older ones after every run; `0` keeps everything. `latest.*` and `history.json` are never deleted |
+
+### `web`: history of runs in the browser (scheduled mode)
+
+An optional page with the recent runs, served by the same process that runs the checks. It reads the report
+directory (`report-dir`); there is no database. Off by default. See [Reports](reporting.md#web-ui).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `web.enabled` | `false` | serve `/ui` (list of runs and one page per run) and `/api/runs` (JSON); needs `mode: scheduled` |
+| `web.recent-runs` | `50` | how many runs the list shows (1 to 1000) |
+| `web.auth.enabled` | `false` | require HTTP Basic authentication for the UI and the API (not for `/actuator`). Off by default |
+| `web.auth.username`, `web.auth.password-from-env` | none | required when `web.auth.enabled` is `true`; the variable holds the password. If it is empty the application does not start. Setting them without `web.auth.enabled: true` is rejected, so that a login is never skipped by mistake |
 
 Exit codes in `run-once` mode: `0` = OK, `1` = the backup or a check failed, `2` = configuration or environment error.
 

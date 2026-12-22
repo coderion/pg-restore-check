@@ -132,7 +132,6 @@ logged. See [SECURITY.md](SECURITY.md).
 * Encrypted backups (GPG, age; extension points exist: `BackupSource` decorators).
 * Physical backups and point-in-time recovery from WAL archives.
 * E-mail and Slack notifiers; Prometheus textfile/pushgateway output for run-once mode.
-* Web UI with run history.
 * Sampling-based row counts for huge tables; more built-in checks (sequence values, checksums per table).
 
 ## Development
