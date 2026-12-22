@@ -311,6 +311,85 @@ docker run --rm `
 Plain `http://` URLs are rejected unless `allow-insecure-http: true` is set (not recommended). Tokens and query strings
 of URLs are never written to logs.
 
+## 5. Encrypted backups (age)
+
+Encryption works with every source; the example uses a local directory. First create a key pair **once** and keep the
+private key away from the machine that makes the backups:
+
+```bash
+age-keygen -o backup-key.txt          # prints the public key (age1...); backup-key.txt is the private key
+```
+
+The backup job encrypts with the **public** key, straight from `pg_dump`, so no unencrypted file is written:
+
+```bash
+pg_dump -Fc mydb | age -r age1yourpublickeyhere -o /srv/backups/mydb-$(date +%F).dump.age
+```
+
+Save as `age-config.yml`:
+
+```yaml
+pg-restore-check:
+  source:
+    type: local
+    path: /backups
+    pattern: "*.dump.age"
+    max-age: 26h
+    decryption:
+      identity-file-from-env: AGE_IDENTITY_FILE     # the variable holds the PATH of the private key file
+  targets:
+    - name: production
+      image: postgres:16.4
+  checks:
+    - table: patients
+      min-rows: 1000
+    - foreign-keys: true
+```
+
+The decrypted copy is written to the work directory for the duration of the run, so mount one at the same path inside
+and outside the container (see [Docker on Windows and Linux](#docker-on-windows-and-linux)).
+
+**Linux / WSL**
+
+```bash
+mkdir -p reports /var/tmp/pg-restore-check
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /srv/backups:/backups:ro \
+  -v /var/tmp/pg-restore-check:/var/tmp/pg-restore-check \
+  -v "$PWD/reports:/reports" \
+  -v "$PWD/age-config.yml:/config/application.yml:ro" \
+  -v "$PWD/backup-key.txt:/config/backup-key.txt:ro" \
+  -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml \
+  -e PG_RESTORE_CHECK_DOCKER_WORK_DIR=/var/tmp/pg-restore-check \
+  -e AGE_IDENTITY_FILE=/config/backup-key.txt \
+  coderion/pg-restore-check
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$root  = (Get-Location).Path -replace '\\','/'
+$posix = '/' + $root.Substring(0,1).ToLower() + $root.Substring(2)
+New-Item -ItemType Directory -Force reports, work | Out-Null
+
+docker run --rm `
+  -v /var/run/docker.sock:/var/run/docker.sock `
+  -v "${root}/backups:/backups:ro" `
+  -v "${root}/work:${posix}/work" `
+  -v "${root}/reports:/reports" `
+  -v "${root}/age-config.yml:/config/application.yml:ro" `
+  -v "${root}/backup-key.txt:/config/backup-key.txt:ro" `
+  -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/config/application.yml `
+  -e "PG_RESTORE_CHECK_DOCKER_WORK_DIR=${posix}/work" `
+  -e AGE_IDENTITY_FILE=/config/backup-key.txt `
+  coderion/pg-restore-check
+```
+
+If the key is kept in a secret store, pass the key itself instead of a file: `identity-from-env: AGE_IDENTITY` and
+`-e AGE_IDENTITY` (with the variable set in your shell). A wrong key ends the run with status `FAILED`; the report
+shows the message from age.
+
 ## Running continuously (scheduled mode)
 
 Any example above can run continuously instead: a cron schedule and Prometheus metrics on

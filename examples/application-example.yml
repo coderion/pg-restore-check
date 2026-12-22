@@ -45,6 +45,14 @@ pg-restore-check:
   #   pattern: "*.dump"
   #   max-age: 26h
 
+  # Backups encrypted with age (works with every source type; the copy is decrypted into docker.work-dir):
+  # source:
+  #   type: local
+  #   path: /var/backups/postgres
+  #   pattern: "*.dump.age"
+  #   decryption:
+  #     identity-file-from-env: AGE_IDENTITY_FILE   # env var holding the PATH of the age identity (private key) file
+
   targets:
     - name: production
       image: postgres:16.4

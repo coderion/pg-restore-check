@@ -7,6 +7,10 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
 
 FROM eclipse-temurin:21-jre
+# age decrypts backups that were encrypted before they were stored (source.decryption in the configuration)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends age \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/pg-restore-check-*.jar /opt/pg-restore-check/app.jar
 WORKDIR /opt/pg-restore-check
 # The tool talks to the Docker API (mount /var/run/docker.sock, see README for the security implications)

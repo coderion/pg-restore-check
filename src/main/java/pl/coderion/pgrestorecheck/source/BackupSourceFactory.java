@@ -24,11 +24,15 @@ public class BackupSourceFactory {
 
     public BackupSource create() {
         var source = props.source();
-        return switch (source.type()) {
-            case LOCAL -> new LocalBackupSource(source);
-            case S3 -> new S3BackupSource(source, workDir);
-            case HTTP -> new HttpBackupSource(source, workDir);
-            case SFTP -> new SftpBackupSource(source, workDir);
-        };
+        BackupSource base =
+                switch (source.type()) {
+                    case LOCAL -> new LocalBackupSource(source);
+                    case S3 -> new S3BackupSource(source, workDir);
+                    case HTTP -> new HttpBackupSource(source, workDir);
+                    case SFTP -> new SftpBackupSource(source, workDir);
+                };
+        return source.decryption() == null
+                ? base
+                : new DecryptingBackupSource(base, source.decryption(), workDir);
     }
 }

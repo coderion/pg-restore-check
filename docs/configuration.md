@@ -178,6 +178,42 @@ One URL, downloaded over HTTPS.
 Downloaded backups (`sftp`, `s3`, `http`) are stored in a private temporary directory (`docker.work-dir`) and deleted
 after the run, so that directory needs free space equal to the backup.
 
+### Encrypted backups: `source.decryption`
+
+Backups that were encrypted with [age](https://github.com/FiloSottile/age) before they were stored can be tested with
+every source type. The backup is fetched as usual, decrypted into a private temporary directory, restored, and the
+decrypted copy is deleted afterwards.
+
+```yaml
+pg-restore-check:
+  source:
+    type: local
+    path: /backups
+    pattern: "*.dump.age"
+    decryption:
+      identity-file-from-env: AGE_IDENTITY_FILE   # the variable holds the PATH of the identity file
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `type` | `age` | the encryption tool (only `age` is supported) |
+| `identity-file-from-env` | | name of the variable that holds the **path** of the age identity (private key) file |
+| `identity-from-env` | | alternative: name of the variable that holds the **key itself** (`AGE-SECRET-KEY-1...`) |
+| `command` | `age` | the `age` executable (the Docker image contains it; with the jar it must be in `PATH`) |
+| `timeout` | `1h` | give up when decryption takes longer |
+
+Set exactly one of `identity-file-from-env` and `identity-from-env`. The key is never read from the configuration file,
+never logged and never part of an error message.
+
+* The checksum (`checksum`, `checksum-suffix`, ...) belongs to the **stored, encrypted** file and is verified before
+  decryption. The `sha256` in the report is the one of the decrypted dump.
+* A key that does not match, or a file that is not an age file, makes the run `FAILED` with the message from age
+  (for example `no identity matched any of the recipients`).
+* The decrypted copy lives in `docker.work-dir`, which therefore needs free space equal to the backup and, as for
+  `sftp`, `s3` and `http`, must have the same path inside and outside the tool's container, **also with the `local`
+  source**. Without it Docker cannot see the file and the restore fails.
+* Files encrypted with a passphrase (instead of a key) are not supported: they need an interactive prompt.
+
 ## `targets`: which Postgres versions to restore into
 
 Every target is a Docker image that is started for the restore and removed afterwards. Each gets its own result.

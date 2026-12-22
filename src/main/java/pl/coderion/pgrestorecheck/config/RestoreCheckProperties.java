@@ -94,7 +94,26 @@ public record RestoreCheckProperties(
             @DefaultValue("3") int maxRetries,
             @DefaultValue("yyyy-MM-dd") String dateFormat,
             @DefaultValue("1") int dateLookbackDays,
-            @DefaultValue("(\\d{4}-\\d{2}-\\d{2})") String filenameDateRegex) {}
+            @DefaultValue("(\\d{4}-\\d{2}-\\d{2})") String filenameDateRegex,
+            // decryption of encrypted backups (all sources); absent = backups are not encrypted
+            Decryption decryption) {}
+
+    /** Supported encryption tools. */
+    public enum DecryptionType {
+        AGE
+    }
+
+    /**
+     * How to decrypt backups that were encrypted before they were stored. The identity (private
+     * key) is read from an environment variable, never from the configuration file: either the
+     * variable holds the path of an identity file, or the key itself.
+     */
+    public record Decryption(
+            @DefaultValue("age") DecryptionType type,
+            String identityFileFromEnv,
+            String identityFromEnv,
+            @DefaultValue("age") String command,
+            @DefaultValue("1h") Duration timeout) {}
 
     /** Authentication header whose value is read from an environment variable. */
     public record Auth(@DefaultValue("Authorization") String header, String valueFromEnv) {}
