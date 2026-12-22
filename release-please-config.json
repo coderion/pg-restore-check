@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "302d84fde08994e7b36e44e458bc73f6ab8b58c5",
+  "packages": {
+    ".": {
+      "release-type": "maven",
+      "package-name": "pg-restore-check"
+    }
+  }
+}
