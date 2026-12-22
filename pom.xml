@@ -11,7 +11,7 @@
 
     <groupId>pl.coderion</groupId>
     <artifactId>pg-restore-check</artifactId>
-    <version>0.11.0</version>
+    <version>0.11.1-SNAPSHOT</version>
     <name>pg-restore-check</name>
     <description>Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.</description>
     <url>https://github.com/coderion/pg-restore-check</url>
