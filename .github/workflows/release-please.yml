@@ -1,0 +1,36 @@
+name: release-please
+
+# Keeps a release PR open on master. It bumps the version in pom.xml and CHANGELOG.md from the
+# Conventional Commits since the last release. Merging that PR creates the v* tag and the GitHub
+# release, then publishes the docker image (via docker-publish.yml).
+#
+# The image is published by calling docker-publish.yml directly: a tag created with GITHUB_TOKEN
+# does not trigger the tag-based run of that workflow.
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  docker-publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit
