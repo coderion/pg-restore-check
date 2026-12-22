@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/coderion/pg-restore-check/compare/v0.10.1...v0.11.0) (2026-12-22)
+
+
+### Features
+
+* **source:** decrypt age-encrypted backups with source.decryption ([e288535](https://github.com/coderion/pg-restore-check/commit/e2885359e520e4d0d63edfd5608c1d802d742d77))
+* **source:** decrypt age-encrypted backups with source.decryption ([12cc587](https://github.com/coderion/pg-restore-check/commit/12cc587b345d7a24358621483753278287e6fe73))
+
 ## [0.10.1](https://github.com/coderion/pg-restore-check/compare/v0.10.0...v0.10.1) (2026-12-22)
 
 
