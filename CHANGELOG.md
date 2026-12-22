@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1](https://github.com/coderion/pg-restore-check/compare/v0.10.0...v0.10.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump bouncycastle, httpclient5, httpcore5 and guava to fix known CVEs ([83304a6](https://github.com/coderion/pg-restore-check/commit/83304a6a146fb3317b3745e7eeeaf8513010e44e))
+* **deps:** bump bouncycastle, httpclient5, httpcore5 and guava to fix known CVEs ([244bba2](https://github.com/coderion/pg-restore-check/commit/244bba2c59928d2d09fc528c7f5a83858706bd81))
+
 ## [0.10.0](https://github.com/coderion/pg-restore-check/compare/v0.9.2...v0.10.0) (2026-12-22)
 
 
