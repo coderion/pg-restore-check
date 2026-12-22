@@ -100,6 +100,28 @@ public final class ConfigValidator {
         if (s.maxRetries() < 0) {
             errors.add("source.max-retries must be >= 0");
         }
+        validateDecryption(s.decryption(), errors);
+    }
+
+    private static void validateDecryption(
+            RestoreCheckProperties.Decryption d, List<String> errors) {
+        if (d == null) {
+            return;
+        }
+        boolean hasFile = d.identityFileFromEnv() != null && !d.identityFileFromEnv().isBlank();
+        boolean hasKey = d.identityFromEnv() != null && !d.identityFromEnv().isBlank();
+        if (hasFile == hasKey) {
+            errors.add(
+                    "source.decryption: set exactly one of identity-file-from-env (the variable holds"
+                            + " the path of the age identity file) or identity-from-env (the variable"
+                            + " holds the key)");
+        }
+        if (d.command() == null || d.command().isBlank()) {
+            errors.add("source.decryption.command must not be blank");
+        }
+        if (d.timeout() == null || d.timeout().isNegative() || d.timeout().isZero()) {
+            errors.add("source.decryption.timeout must be positive");
+        }
     }
 
     private static void validateSftp(Source s, List<String> errors) {

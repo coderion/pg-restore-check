@@ -13,6 +13,7 @@ public final class BackupHandle implements AutoCloseable {
     private final Path file;
     private final BackupMetadata metadata;
     private final Path cleanupRoot;
+    private final Runnable onClose;
 
     /**
      * @param file readable backup file
@@ -21,9 +22,18 @@ public final class BackupHandle implements AutoCloseable {
      *     owned
      */
     public BackupHandle(Path file, BackupMetadata metadata, Path cleanupRoot) {
+        this(file, metadata, cleanupRoot, null);
+    }
+
+    /**
+     * @param onClose extra action run after the temporary data is removed (used by wrappers to
+     *     close the handle they wrap), or {@code null}
+     */
+    public BackupHandle(Path file, BackupMetadata metadata, Path cleanupRoot, Runnable onClose) {
         this.file = file;
         this.metadata = metadata;
         this.cleanupRoot = cleanupRoot;
+        this.onClose = onClose;
     }
 
     public Path file() {
@@ -36,6 +46,12 @@ public final class BackupHandle implements AutoCloseable {
 
     @Override
     public void close() {
-        TempFiles.deleteQuietly(cleanupRoot);
+        try {
+            TempFiles.deleteQuietly(cleanupRoot);
+        } finally {
+            if (onClose != null) {
+                onClose.run();
+            }
+        }
     }
 }

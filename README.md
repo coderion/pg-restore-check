@@ -129,7 +129,7 @@ logged. See [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
-* Encrypted backups (GPG, age; extension points exist: `BackupSource` decorators).
+* Encrypted backups with GPG (age is supported, see [docs/configuration.md](docs/configuration.md#encrypted-backups-sourcedecryption)).
 * Physical backups and point-in-time recovery from WAL archives.
 * E-mail and Slack notifiers; Prometheus textfile/pushgateway output for run-once mode.
 * Web UI with run history.
