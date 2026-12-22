@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/coderion/pg-restore-check/compare/v1.0.0...v1.0.1) (2026-12-22)
+
+
+### Documentation
+
+* add a report screenshot, Docker badges and a cron script comparison to the README ([af09246](https://github.com/coderion/pg-restore-check/commit/af09246fc9ab8adfcfbd5982989c06c03696effe))
+* add a report screenshot, Docker badges and a cron script comparison to the README ([14f9397](https://github.com/coderion/pg-restore-check/commit/14f9397723b02d05134ae955f71ccf1e2233db5d))
+
 ## [1.0.0](https://github.com/coderion/pg-restore-check/compare/v0.12.0...v1.0.0) (2026-12-22)
 
 
