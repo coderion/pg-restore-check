@@ -4,7 +4,15 @@ pg-restore-check:
   schedule: "0 0 3 * * SUN"    # Spring cron: second minute hour day month weekday
   # schedule-zone: Europe/Warsaw
   report-dir: ./reports
+  # keep-reports: 100            # keep the 100 newest reports and delete older ones (0 = keep all)
   # run-on-startup: true
+
+  # web:                         # history of runs in the browser at /ui (scheduled mode only)
+  #   enabled: true
+  #   auth:                      # optional login (HTTP Basic), off by default
+  #     enabled: true
+  #     username: admin
+  #     password-from-env: UI_PASSWORD   # env var holding the password; put TLS in front of it
 
   source:
     type: http                 # local | s3 | http | sftp

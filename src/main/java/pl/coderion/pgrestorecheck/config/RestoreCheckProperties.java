@@ -23,7 +23,9 @@ public record RestoreCheckProperties(
         List<CheckSpec> checks,
         @Name("notify") @DefaultValue Notify notifications,
         @DefaultValue Metrics metrics,
-        @DefaultValue Docker docker) {
+        @DefaultValue Docker docker,
+        @DefaultValue("0") int keepReports,
+        @DefaultValue Web web) {
 
     public RestoreCheckProperties {
         targets = targets == null ? List.of() : List.copyOf(targets);
@@ -177,6 +179,23 @@ public record RestoreCheckProperties(
             tableRows = tableRows == null ? List.of() : List.copyOf(tableRows);
         }
     }
+
+    /**
+     * Optional web UI with the history of runs, served by the same process (scheduled mode only).
+     * It reads the report directory; there is no database. Off by default.
+     */
+    public record Web(
+            @DefaultValue("false") boolean enabled,
+            @DefaultValue("50") int recentRuns,
+            @DefaultValue WebAuth auth) {}
+
+    /**
+     * Optional HTTP Basic authentication of the web UI. Off unless {@code enabled} is {@code true};
+     * the password is read from the environment variable named by {@code passwordFromEnv}, never
+     * from the configuration file.
+     */
+    public record WebAuth(
+            @DefaultValue("false") boolean enabled, String username, String passwordFromEnv) {}
 
     public record Docker(
             String host,
