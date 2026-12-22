@@ -51,6 +51,8 @@ class ConfigBindingTest {
                   expect: "> 0"
               notify:
                 google-chat-webhook-env: GCHAT_WEBHOOK
+              metrics:
+                table-rows: [public.patients, audit.log]
             """;
 
     private static RestoreCheckProperties bindYaml(String yaml) throws Exception {
@@ -81,8 +83,21 @@ class ConfigBindingTest {
         assertThat(p.checks().get(0).minRows()).isEqualTo(1000);
         assertThat(p.checks().get(1).expect()).isEqualTo("> 0");
         assertThat(p.notifications().googleChatWebhookEnv()).isEqualTo("GCHAT_WEBHOOK");
+        assertThat(p.metrics().tableRows()).containsExactly("public.patients", "audit.log");
         assertThat(p.docker().connectMode()).isEqualTo(ConnectMode.AUTO);
         assertThat(ConfigValidator.findProblems(p)).isEmpty();
+    }
+
+    @Test
+    void exposesNoTableMetricsUnlessConfigured() throws Exception {
+        RestoreCheckProperties p =
+                bindYaml(
+                        """
+                        pg-restore-check:
+                          source: {type: s3, bucket: b}
+                          targets: [{image: "postgres:16"}]
+                        """);
+        assertThat(p.metrics().tableRows()).isEmpty();
     }
 
     @Test

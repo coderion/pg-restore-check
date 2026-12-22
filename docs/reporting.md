@@ -58,6 +58,13 @@ Available in `scheduled` mode at `/actuator/prometheus`.
 | `pg_restore_check_backup_age_seconds` / `_backup_size_bytes` | age and size of the backup used |
 | `pg_restore_check_restore_duration_seconds{target}` | restore time = your measured RTO |
 | `pg_restore_check_failed_checks{target}` / `_failed_checks_total_count` | failed checks |
+| `pg_restore_check_table_rows{target,table}` | row count of a table in the restored backup, only for the tables listed in [`metrics.table-rows`](configuration.md#metrics) |
+
+`table_rows` shows the state of the **backup**, not of production, and changes once per run, so a Grafana panel
+steps from one run to the next. `table` is `schema.table`. A listed table that is missing from the backup reports
+`-1`. When a restore fails the last known values are kept (watch `last_status` for that). Example for Grafana:
+`pg_restore_check_table_rows{table="public.patients"}`, or growth over a week:
+`delta(pg_restore_check_table_rows{table="public.patients"}[7d])`.
 
 > **Note:** the metric follows the Prometheus convention for health gauges (like `up`): **1 is healthy, 0 is
 > broken**. This is the opposite of the process exit code in `run-once` mode (0 = OK, 1 = FAILED, 2 = ERROR).

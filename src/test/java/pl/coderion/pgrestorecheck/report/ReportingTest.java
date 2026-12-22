@@ -150,6 +150,86 @@ class ReportingTest {
                 .isEqualTo(Instant.parse("2026-01-01T01:01:00Z").getEpochSecond());
     }
 
+    private static RunReport reportWithTables(List<RunReport.TableCount> tables) {
+        var base = report(RunStatus.OK);
+        var t = base.targets().get(0);
+        var target =
+                new TargetReport(
+                        t.name(),
+                        t.image(),
+                        t.ok(),
+                        t.serverVersion(),
+                        t.startupMs(),
+                        t.restoreMs(),
+                        t.message(),
+                        t.warnings(),
+                        t.checks(),
+                        tables);
+        return new RunReport(
+                base.runId(),
+                base.startedAt(),
+                base.finishedAt(),
+                base.durationMs(),
+                base.status(),
+                base.problems(),
+                base.source(),
+                List.of(target));
+    }
+
+    private static double tableRows(SimpleMeterRegistry registry, String table) {
+        return registry.get("pg.restore.check.table.rows")
+                .tag("target", "production")
+                .tag("table", table)
+                .gauge()
+                .value();
+    }
+
+    @Test
+    void exposesRowCountsOnlyForTheConfiguredTables() {
+        var registry = new SimpleMeterRegistry();
+        // a bare name means the public schema; "reports.daily" does not exist in the report
+        var metrics =
+                new RestoreCheckMetrics(
+                        registry, List.of("patients", "audit.log", "reports.daily"));
+
+        metrics.record(
+                reportWithTables(
+                        List.of(
+                                new RunReport.TableCount("public", "patients", 1200L),
+                                new RunReport.TableCount("public", "visits", 3000L),
+                                new RunReport.TableCount("audit", "log", 77L))));
+
+        assertThat(tableRows(registry, "public.patients")).isEqualTo(1200);
+        assertThat(tableRows(registry, "audit.log")).isEqualTo(77);
+        assertThat(tableRows(registry, "reports.daily")).isEqualTo(-1);
+        // tables outside the list are not exposed: no label explosion
+        assertThat(
+                        registry.find("pg.restore.check.table.rows")
+                                .tag("table", "public.visits")
+                                .gauge())
+                .isNull();
+
+        // a later run updates the same series
+        metrics.record(
+                reportWithTables(List.of(new RunReport.TableCount("public", "patients", 1300L))));
+        assertThat(tableRows(registry, "public.patients")).isEqualTo(1300);
+        assertThat(tableRows(registry, "audit.log")).isEqualTo(-1);
+
+        // a target without a table list (restore failed) keeps the last known values
+        metrics.record(report(RunStatus.FAILED));
+        assertThat(tableRows(registry, "public.patients")).isEqualTo(1300);
+    }
+
+    @Test
+    void exposesNoTableMetricsByDefault() {
+        var registry = new SimpleMeterRegistry();
+        new RestoreCheckMetrics(registry)
+                .record(
+                        reportWithTables(
+                                List.of(new RunReport.TableCount("public", "patients", 1L))));
+        assertThat(registry.find("pg.restore.check.table.rows").gauges()).isEmpty();
+    }
+
     @Test
     void dispatcherNotifiesFailuresAlwaysAndSuccessOnlyWhenAsked() {
         List<RunStatus> sent = new ArrayList<>();

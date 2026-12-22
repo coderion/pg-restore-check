@@ -69,8 +69,10 @@ public class AppConfiguration {
     }
 
     @Bean
-    RestoreCheckMetrics restoreCheckMetrics(MeterRegistry registry, HistoryStore history) {
-        RestoreCheckMetrics metrics = new RestoreCheckMetrics(registry);
+    RestoreCheckMetrics restoreCheckMetrics(
+            MeterRegistry registry, HistoryStore history, RestoreCheckProperties props) {
+        RestoreCheckMetrics metrics =
+                new RestoreCheckMetrics(registry, props.metrics().tableRows());
         metrics.seedLastSuccess(history.lastSuccess());
         return metrics;
     }

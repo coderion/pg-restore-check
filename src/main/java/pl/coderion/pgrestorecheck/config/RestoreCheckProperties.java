@@ -22,6 +22,7 @@ public record RestoreCheckProperties(
         List<Target> targets,
         List<CheckSpec> checks,
         @Name("notify") @DefaultValue Notify notifications,
+        @DefaultValue Metrics metrics,
         @DefaultValue Docker docker) {
 
     public RestoreCheckProperties {
@@ -145,6 +146,18 @@ public record RestoreCheckProperties(
     }
 
     public record Notify(String googleChatWebhookEnv, @DefaultValue("false") boolean onSuccess) {}
+
+    /**
+     * Optional Prometheus metrics. {@code tableRows} lists the tables ({@code schema.table}, a bare
+     * name means the {@code public} schema) whose row count is exposed as {@code
+     * pg_restore_check_table_rows{target,table}}. Empty by default: a database can have thousands
+     * of tables.
+     */
+    public record Metrics(List<String> tableRows) {
+        public Metrics {
+            tableRows = tableRows == null ? List.of() : List.copyOf(tableRows);
+        }
+    }
 
     public record Docker(
             String host,

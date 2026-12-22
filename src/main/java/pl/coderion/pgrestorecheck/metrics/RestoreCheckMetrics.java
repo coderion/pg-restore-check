@@ -1,9 +1,14 @@
 package pl.coderion.pgrestorecheck.metrics;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -19,7 +24,8 @@ import pl.coderion.pgrestorecheck.report.RunStatus;
  * pg_restore_check_last_success_timestamp_seconds}, {@code pg_restore_check_backup_age_seconds},
  * {@code pg_restore_check_backup_size_bytes}, {@code
  * pg_restore_check_restore_duration_seconds{target}}, {@code
- * pg_restore_check_failed_checks{target}} and {@code pg_restore_check_failed_checks_total_count}.
+ * pg_restore_check_failed_checks{target}}, {@code pg_restore_check_failed_checks_total_count} and,
+ * for the configured tables, {@code pg_restore_check_table_rows{target,table}}.
  */
 public class RestoreCheckMetrics {
 
@@ -32,9 +38,25 @@ public class RestoreCheckMetrics {
     private final AtomicLong failedChecksTotal = new AtomicLong();
     private final Map<String, AtomicLong> restoreSeconds = new ConcurrentHashMap<>();
     private final Map<String, AtomicLong> failedByTarget = new ConcurrentHashMap<>();
+    private final Map<String, AtomicLong> tableRows = new ConcurrentHashMap<>();
+    private final Set<String> trackedTables;
 
     public RestoreCheckMetrics(MeterRegistry registry) {
+        this(registry, List.of());
+    }
+
+    /**
+     * @param trackedTables tables ({@code schema.table}, a bare name means {@code public}) whose
+     *     row count is exposed as {@code pg_restore_check_table_rows{target,table}}
+     */
+    public RestoreCheckMetrics(MeterRegistry registry, List<String> trackedTables) {
         this.registry = registry;
+        this.trackedTables =
+                trackedTables.stream()
+                        .map(String::trim)
+                        .filter(t -> !t.isEmpty())
+                        .map(t -> t.contains(".") ? t : "public." + t)
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
         gauge(
                 "pg.restore.check.last.status",
                 "1 if the last check succeeded, 0 if it failed, -1 before the first run",
@@ -94,6 +116,40 @@ public class RestoreCheckMetrics {
                             "Failed checks per target",
                             t.name())
                     .set(t.failedChecks());
+            recordTableRows(t);
+        }
+    }
+
+    /**
+     * Row counts of the configured tables. A target with an empty table list (its restore failed)
+     * keeps the previous values; a configured table missing from a non-empty list is reported as
+     * -1.
+     */
+    private void recordTableRows(TargetReport t) {
+        if (trackedTables.isEmpty() || t.tables() == null || t.tables().isEmpty()) {
+            return;
+        }
+        Map<String, Long> rows = new HashMap<>();
+        for (var c : t.tables()) {
+            rows.put(c.schema() + "." + c.name(), c.rows());
+        }
+        for (String table : trackedTables) {
+            Long count = rows.get(table);
+            tableRows
+                    .computeIfAbsent(
+                            t.name() + "|" + table,
+                            k -> {
+                                AtomicLong v = new AtomicLong(-1);
+                                Gauge.builder(
+                                                "pg.restore.check.table.rows",
+                                                v,
+                                                AtomicLong::doubleValue)
+                                        .description("Rows in a table of the restored backup")
+                                        .tags(Tags.of("target", t.name(), "table", table))
+                                        .register(registry);
+                                return v;
+                            })
+                    .set(count == null ? -1 : count);
         }
     }
 

@@ -12,6 +12,7 @@ A complete, commented example is [examples/application-example.yml](../examples/
 * [`targets`: which Postgres versions to restore into](#targets-which-postgres-versions-to-restore-into)
 * [`checks`: what must be true after the restore](#checks-what-must-be-true-after-the-restore)
 * [`notify`](#notify)
+* [`metrics`](#metrics)
 * [`docker`](#docker)
 
 ## The file at a glance
@@ -49,6 +50,10 @@ pg-restore-check:
   # --- alerts (optional) --------------------------------------------------------------
   notify:
     google-chat-webhook-env: GCHAT_WEBHOOK
+
+  # --- metrics (optional) -------------------------------------------------------------
+  metrics:
+    table-rows: [public.patients, public.visits]
 ```
 
 Without any `checks` the run still proves that the backup is fresh, intact and **restores**, and that the restored
@@ -248,6 +253,17 @@ Custom checks: implement `Check` and register a `CheckProvider` bean.
 |---|---|---|
 | `google-chat-webhook-env` | none | name of the variable holding the Google Chat webhook URL |
 | `on-success` | `false` | also notify about successful runs (failures are always sent) |
+
+## `metrics`
+
+Optional, `scheduled` mode only (see [Prometheus metrics](reporting.md#prometheus-metrics)).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `table-rows` | none | tables whose row count is exposed as `pg_restore_check_table_rows{target,table}`, written as `schema.table` (a bare name means `public`) |
+
+The list is explicit on purpose: a database can have thousands of tables, and every table would add a time series per
+target.
 
 ## `docker`
 
