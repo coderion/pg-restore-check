@@ -11,6 +11,8 @@
 Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.
 
 [![build](https://github.com/coderion/pg-restore-check/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/coderion/pg-restore-check/actions/workflows/build.yml)
+[![Docker image version](https://img.shields.io/docker/v/coderion/pg-restore-check?sort=semver&label=version)](https://hub.docker.com/r/coderion/pg-restore-check/tags)
+[![Docker pulls](https://img.shields.io/docker/pulls/coderion/pg-restore-check)](https://hub.docker.com/r/coderion/pg-restore-check)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 > Untested backups are just hopes.
@@ -20,13 +22,29 @@ Postgres version you run, or restorable but missing last week's data. `pg-restor
 fresh Postgres container, runs checks, and tells you the result (exit code, HTML/JSON report, metrics, alerts), so you
 find out today instead of during the outage.
 
+## Why not your own cron script?
+
+`pg_restore` into a scratch database from cron is a good start, and for one small database it may be enough. The work
+is in everything around that line, which `pg-restore-check` already does:
+
+* a fresh Postgres container for every run, in the versions you choose, removed afterwards also when the run fails,
+* picking the newest backup from a directory, SFTP, S3/MinIO or HTTP(S), checking its age and SHA-256 and decrypting
+  [age](docs/configuration.md#encrypted-backups-sourcedecryption) files,
+* checking the data, not only the exit code: row counts and drops since the previous run, foreign keys, indexes, your
+  own SQL,
+* telling you about it: exit code, HTML/JSON reports, Prometheus metrics (including the time of the last success, so
+  you can alert when checks stop running), Google Chat alerts and a web UI with the history.
+
 ## Quick start
 
 Check that **one backup file in the current directory** restores. You need Docker (running) and nothing else.
 
-Want to see the output first? Sample reports from the bundled sample dump:
-[HTML report](docs/samples/report.html) (GitHub shows the source: download the file and open it in a browser) and
-[JSON report](docs/samples/report.json).
+Want to see the output first? This is the HTML report for the bundled sample dump (full files:
+[HTML](docs/samples/report.html), [JSON](docs/samples/report.json)):
+
+<p align="center">
+  <a href="docs/report-screenshot.png"><img src="docs/report-screenshot.png" alt="HTML report with status OK: backup details, restore results for PostgreSQL 16 and 17, and a table of passed checks" width="720"></a>
+</p>
 
 **1. Go to the folder with your backup and run the check.** The image
 [`coderion/pg-restore-check`](https://hub.docker.com/r/coderion/pg-restore-check) is pulled from Docker Hub on the
@@ -157,9 +175,3 @@ mvn verify    # + integration tests with real Postgres and MinIO containers (nee
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under the
 [Apache License 2.0](LICENSE).
-
-<!--
-Suggested GitHub description: Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.
-Topics: postgresql, backup, disaster-recovery, docker, spring-boot, devops, monitoring
-(also in docs/github-metadata.md)
--->
