@@ -20,6 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # v1.2.3 -> pom version 1.2.3, so the jar baked into the image carries the release version.
+      # Only changes the checkout on the runner, nothing is committed back.
+      - name: Set the pom.xml version from the tag
+        if: github.ref_type == 'tag'
+        run: mvn -B -q versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
+
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 
