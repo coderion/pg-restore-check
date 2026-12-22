@@ -20,11 +20,8 @@ All hosts, buckets and tokens are fictional: replace them with your own.
 
 ## Before you start
 
-You need Docker running and the image, built once from the repository root:
-
-```bash
-docker build -t coderion/pg-restore-check .
-```
+You need Docker running. The image `coderion/pg-restore-check` is pulled from
+[Docker Hub](https://hub.docker.com/r/coderion/pg-restore-check) on the first run.
 
 Every example restores the backup into `postgres:16.4` and runs a few checks. The container's **exit code** is the
 result: `0` = OK, `1` = the backup or a check failed, `2` = configuration or environment error. Reports are written

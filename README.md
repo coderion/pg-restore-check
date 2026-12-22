@@ -24,16 +24,13 @@ find out today instead of during the outage.
 
 Check that **one backup file in the current directory** restores. You need Docker (running) and nothing else.
 
-**1. Build the image** (once):
+Want to see the output first? Sample reports from the bundled sample dump:
+[HTML report](docs/samples/report.html) (GitHub shows the source: download the file and open it in a browser) and
+[JSON report](docs/samples/report.json).
 
-```bash
-git clone https://github.com/coderion/pg-restore-check.git
-cd pg-restore-check
-docker build -t coderion/pg-restore-check .
-```
-
-**2. Go to the folder with your backup and run the check.** Replace `mydb.backup` with the file name and `postgres:16`
-with the Postgres version you run in production.
+**1. Go to the folder with your backup and run the check.** The image
+[`coderion/pg-restore-check`](https://hub.docker.com/r/coderion/pg-restore-check) is pulled from Docker Hub on the
+first run. Replace `mydb.backup` with the file name and `postgres:16` with the Postgres version you run in production.
 
 *Linux / WSL*
 
@@ -66,7 +63,7 @@ docker run --rm `
   coderion/pg-restore-check
 ```
 
-**3. Read the result.**
+**2. Read the result.**
 
 * The last log line says `finished with status OK` (or `FAILED`).
 * The exit code is the result: `0` = OK, `1` = the backup does not restore or a check failed, `2` = configuration or

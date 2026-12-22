@@ -1,0 +1,113 @@
+{
+  "runId" : "27824ae9",
+  "startedAt" : "2026-12-20T12:16:16.439336457Z",
+  "finishedAt" : "2026-12-20T12:16:21.069222307Z",
+  "durationMs" : 4629,
+  "status" : "OK",
+  "problems" : [ ],
+  "source" : {
+    "type" : "local",
+    "file" : "sample.dump",
+    "sizeBytes" : 44281,
+    "lastModified" : "2026-12-18T19:16:18Z",
+    "ageSeconds" : 147598,
+    "maxAgeSeconds" : 315360000,
+    "sha256" : "011cace933e250821005b1819b0950b557daf0f512b23aeb3d466542f49dbe10",
+    "expectedSha256" : "011cace933e250821005b1819b0950b557daf0f512b23aeb3d466542f49dbe10",
+    "checksumVerified" : true,
+    "dumpFormat" : "CUSTOM",
+    "dumpServerVersion" : "16.4 (Debian 16.4-1.pgdg120+2)",
+    "pgDumpVersion" : "16.4 (Debian 16.4-1.pgdg120+2)"
+  },
+  "targets" : [ {
+    "name" : "pg16",
+    "image" : "postgres:16.4",
+    "ok" : true,
+    "serverVersion" : "16.4 (Debian 16.4-1.pgdg120+2)",
+    "startupMs" : 1862,
+    "restoreMs" : 102,
+    "message" : "restored and verified",
+    "warnings" : [ ],
+    "checks" : [ {
+      "name" : "connectivity",
+      "status" : "PASSED",
+      "durationMs" : 8,
+      "message" : "connected to 'restored'"
+    }, {
+      "name" : "table-rows: patients",
+      "status" : "PASSED",
+      "durationMs" : 3,
+      "message" : "1200 rows"
+    }, {
+      "name" : "table-rows: visits",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "3000 rows"
+    }, {
+      "name" : "sql: select count(*) from visits v join patients p on p.id = v...",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "result 3000 satisfies '= 3000'"
+    }, {
+      "name" : "foreign-keys",
+      "status" : "PASSED",
+      "durationMs" : 8,
+      "message" : "1 foreign keys verified"
+    }, {
+      "name" : "expected-indexes",
+      "status" : "PASSED",
+      "durationMs" : 5,
+      "message" : "1 indexes present"
+    }, {
+      "name" : "expected-constraints",
+      "status" : "PASSED",
+      "durationMs" : 0,
+      "message" : "1 constraints present"
+    } ]
+  }, {
+    "name" : "pg17",
+    "image" : "postgres:17",
+    "ok" : true,
+    "serverVersion" : "17.12 (Debian 17.12-1.pgdg13+1)",
+    "startupMs" : 1707,
+    "restoreMs" : 109,
+    "message" : "restored and verified",
+    "warnings" : [ ],
+    "checks" : [ {
+      "name" : "connectivity",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "connected to 'restored'"
+    }, {
+      "name" : "table-rows: patients",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "1200 rows"
+    }, {
+      "name" : "table-rows: visits",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "3000 rows"
+    }, {
+      "name" : "sql: select count(*) from visits v join patients p on p.id = v...",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "result 3000 satisfies '= 3000'"
+    }, {
+      "name" : "foreign-keys",
+      "status" : "PASSED",
+      "durationMs" : 2,
+      "message" : "1 foreign keys verified"
+    }, {
+      "name" : "expected-indexes",
+      "status" : "PASSED",
+      "durationMs" : 1,
+      "message" : "1 indexes present"
+    }, {
+      "name" : "expected-constraints",
+      "status" : "PASSED",
+      "durationMs" : 0,
+      "message" : "1 constraints present"
+    } ]
+  } ]
+}
