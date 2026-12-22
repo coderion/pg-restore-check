@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>pg-restore-check: OK (2026-12-20 12:16:16 UTC)</title>
+<style>:root{color-scheme:light dark;--ok:#1a7f37;--bad:#cf222e;--err:#9a6700;--mut:#6e7781;--line:#d0d7de;--bg:#fff;--fg:#1f2328;--card:#f6f8fa}
+@media (prefers-color-scheme:dark){:root{--ok:#3fb950;--bad:#f85149;--err:#d29922;--mut:#8b949e;--line:#30363d;--bg:#0d1117;--fg:#e6edf3;--card:#161b22}}
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:var(--bg);color:var(--fg)}
+main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}
+.muted{color:var(--mut)}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;color:#fff;font-weight:600;font-size:13px;vertical-align:middle}
+.OK,.PASSED{background:var(--ok)}.FAILED{background:var(--bad)}.ERROR{background:var(--err)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:8px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13px;width:1%;white-space:nowrap}
+.grid th{width:200px}
+td.num{text-align:right;white-space:nowrap}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+ul{margin:4px 0;padding-left:20px}
+footer{margin-top:32px;font-size:13px}
+footer a{color:inherit;text-decoration:underline dotted}
+</style>
+</head>
+<body>
+<main>
+<h1>Backup restore check <span class="badge OK">OK</span></h1>
+<div class="muted">Run <code>27824ae9</code> · started 2026-12-20 12:16:16 UTC · took 4.6 s</div>
+<h2>Backup</h2>
+<table class="grid">
+<tr><th>Source type</th><td>local</td></tr>
+<tr><th>File</th><td>sample.dump</td></tr>
+<tr><th>Size</th><td>43.2 KiB (44281 bytes)</td></tr>
+<tr><th>Last modified</th><td>2026-12-18 19:16:18 UTC</td></tr>
+<tr><th>Age</th><td>40 h 59 min (max 3650 d 0 h)</td></tr>
+<tr><th>SHA-256</th><td>011cace933e250821005b1819b0950b557daf0f512b23aeb3d466542f49dbe10</td></tr>
+<tr><th>Expected SHA-256</th><td>011cace933e250821005b1819b0950b557daf0f512b23aeb3d466542f49dbe10</td></tr>
+<tr><th>Checksum verified</th><td>yes</td></tr>
+<tr><th>Dump format</th><td>CUSTOM</td></tr>
+<tr><th>Dumped from server</th><td>16.4 (Debian 16.4-1.pgdg120+2)</td></tr>
+<tr><th>pg_dump version</th><td>16.4 (Debian 16.4-1.pgdg120+2)</td></tr>
+</table>
+<h2>Targets</h2>
+<table>
+<tr><th>Target</th><th>Image</th><th>Result</th><th>Restore time</th><th>Failed checks</th></tr>
+<tr><td>pg16</td><td><code>postgres:16.4</code></td><td><span class="badge OK">OK</span></td><td class="num">102 ms</td><td class="num">0</td></tr>
+<tr><td>pg17</td><td><code>postgres:17</code></td><td><span class="badge OK">OK</span></td><td class="num">109 ms</td><td class="num">0</td></tr>
+</table>
+<h2>pg16 <span class="badge OK">OK</span></h2>
+<table class="grid">
+<tr><th>Image</th><td>postgres:16.4</td></tr>
+<tr><th>Server version</th><td>16.4 (Debian 16.4-1.pgdg120+2)</td></tr>
+<tr><th>Startup time</th><td>1.9 s</td></tr>
+<tr><th>Restore time</th><td>102 ms</td></tr>
+<tr><th>Message</th><td>restored and verified</td></tr>
+</table>
+<table>
+<tr><th>Check</th><th>Result</th><th>Time</th><th>Details</th></tr>
+<tr><td>connectivity</td><td><span class="badge PASSED">PASSED</span></td><td class="num">8 ms</td><td>connected to &#39;restored&#39;</td></tr>
+<tr><td>table-rows: patients</td><td><span class="badge PASSED">PASSED</span></td><td class="num">3 ms</td><td>1200 rows</td></tr>
+<tr><td>table-rows: visits</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>3000 rows</td></tr>
+<tr><td>sql: select count(*) from visits v join patients p on p.id = v...</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>result 3000 satisfies &#39;= 3000&#39;</td></tr>
+<tr><td>foreign-keys</td><td><span class="badge PASSED">PASSED</span></td><td class="num">8 ms</td><td>1 foreign keys verified</td></tr>
+<tr><td>expected-indexes</td><td><span class="badge PASSED">PASSED</span></td><td class="num">5 ms</td><td>1 indexes present</td></tr>
+<tr><td>expected-constraints</td><td><span class="badge PASSED">PASSED</span></td><td class="num">0 ms</td><td>1 constraints present</td></tr>
+</table>
+<h2>pg17 <span class="badge OK">OK</span></h2>
+<table class="grid">
+<tr><th>Image</th><td>postgres:17</td></tr>
+<tr><th>Server version</th><td>17.12 (Debian 17.12-1.pgdg13+1)</td></tr>
+<tr><th>Startup time</th><td>1.7 s</td></tr>
+<tr><th>Restore time</th><td>109 ms</td></tr>
+<tr><th>Message</th><td>restored and verified</td></tr>
+</table>
+<table>
+<tr><th>Check</th><th>Result</th><th>Time</th><th>Details</th></tr>
+<tr><td>connectivity</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>connected to &#39;restored&#39;</td></tr>
+<tr><td>table-rows: patients</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>1200 rows</td></tr>
+<tr><td>table-rows: visits</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>3000 rows</td></tr>
+<tr><td>sql: select count(*) from visits v join patients p on p.id = v...</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>result 3000 satisfies &#39;= 3000&#39;</td></tr>
+<tr><td>foreign-keys</td><td><span class="badge PASSED">PASSED</span></td><td class="num">2 ms</td><td>1 foreign keys verified</td></tr>
+<tr><td>expected-indexes</td><td><span class="badge PASSED">PASSED</span></td><td class="num">1 ms</td><td>1 indexes present</td></tr>
+<tr><td>expected-constraints</td><td><span class="badge PASSED">PASSED</span></td><td class="num">0 ms</td><td>1 constraints present</td></tr>
+</table>
+<footer class="muted">Generated by pg-restore-check · finished 2026-12-20 12:16:21 UTC · <a href="https://www.coderion.pl" rel="noopener noreferrer">coderion.pl</a></footer>
+</main>
+</body>
+</html>
