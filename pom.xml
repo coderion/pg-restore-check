@@ -38,6 +38,12 @@
         <wiremock.version>3.13.3</wiremock.version>
         <sshd.version>2.21.0</sshd.version>
         <spotless.version>3.12.0</spotless.version>
+        <!-- Transitive dependencies pinned above the versions pulled in by Spring Boot, the AWS SDK
+             and docker-java, because the older ones have known CVEs (reported by Docker Scout). -->
+        <httpclient5.version>5.7</httpclient5.version>
+        <httpcore5.version>5.5.1</httpcore5.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <guava.version>33.8.0-jre</guava.version>
     </properties>
 
     <dependencyManagement>
@@ -48,6 +54,26 @@
                 <version>${awssdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcutil-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
