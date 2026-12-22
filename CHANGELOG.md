@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/coderion/pg-restore-check/compare/v0.11.0...v0.12.0) (2026-12-22)
+
+
+### Features
+
+* **web:** add a web UI with run history and report retention ([#15](https://github.com/coderion/pg-restore-check/issues/15)) ([08b1aa3](https://github.com/coderion/pg-restore-check/commit/08b1aa39c3f0afdf7f9557d2d184f0ac15620310))
+
 ## [0.11.0](https://github.com/coderion/pg-restore-check/compare/v0.10.1...v0.11.0) (2026-12-22)
 
 
