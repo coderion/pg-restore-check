@@ -134,6 +134,20 @@ logged. See [SECURITY.md](SECURITY.md).
 * E-mail and Slack notifiers; Prometheus textfile/pushgateway output for run-once mode.
 * Sampling-based row counts for huge tables; more built-in checks (sequence values, checksums per table).
 
+## Compatibility
+
+From 1.0.0 the project follows [Semantic Versioning](https://semver.org). A change that breaks any of these needs a
+new major version:
+
+* configuration keys and their meaning ([docs/configuration.md](docs/configuration.md)),
+* exit codes of `run-once`,
+* names and values of the Prometheus metrics,
+* fields of the JSON report,
+* the `/api` endpoints of the web UI.
+
+Minor versions may add options, metrics and JSON fields, so ignore fields you do not know. The HTML pages, log
+messages and `history.json` are not covered.
+
 ## Development
 
 ```bash
