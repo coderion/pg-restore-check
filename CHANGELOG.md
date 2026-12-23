@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/coderion/pg-restore-check/compare/v1.0.1...v1.1.0) (2026-12-23)
+
+
+### Features
+
+* verify pg_basebackup backups with point-in-time recovery from WAL ([37569b9](https://github.com/coderion/pg-restore-check/commit/37569b9d928ac1b273c5a8b7704126232693b4e0))
+* verify pg_basebackup backups with point-in-time recovery from WAL ([d9ecf67](https://github.com/coderion/pg-restore-check/commit/d9ecf678bc249a2416dffec6a4b9419c10d1858f))
+
 ## [1.0.1](https://github.com/coderion/pg-restore-check/compare/v1.0.0...v1.0.1) (2026-12-22)
 
 
