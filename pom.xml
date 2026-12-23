@@ -40,7 +40,8 @@
         <spotless.version>3.12.0</spotless.version>
         <!-- Transitive dependencies pinned above the versions pulled in by Spring Boot, the AWS SDK
              and docker-java, because the older ones have known CVEs (reported by Docker Scout). -->
-        <httpclient5.version>5.7</httpclient5.version>
+        <!-- not 5.7: docker-java 3.7.1 calls a connection manager constructor that 5.7 removed -->
+        <httpclient5.version>5.6.4</httpclient5.version>
         <httpcore5.version>5.5.1</httpcore5.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <guava.version>33.8.0-jre</guava.version>
@@ -119,7 +120,8 @@
         </dependency>
         <dependency>
             <groupId>com.github.docker-java</groupId>
-            <artifactId>docker-java-transport-zerodep</artifactId>
+            <!-- not transport-zerodep: it bundles an old httpclient5 that the versions above cannot override -->
+            <artifactId>docker-java-transport-httpclient5</artifactId>
             <version>${docker-java.version}</version>
         </dependency>
 
