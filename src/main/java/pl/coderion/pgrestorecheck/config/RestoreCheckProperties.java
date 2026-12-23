@@ -3,6 +3,7 @@ package pl.coderion.pgrestorecheck.config;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -98,7 +99,25 @@ public record RestoreCheckProperties(
             @DefaultValue("1") int dateLookbackDays,
             @DefaultValue("(\\d{4}-\\d{2}-\\d{2})") String filenameDateRegex,
             // decryption of encrypted backups (all sources); absent = backups are not encrypted
-            Decryption decryption) {}
+            Decryption decryption,
+            // physical (pg_basebackup) backups; absent = the backup is a logical dump
+            Physical physical) {}
+
+    /**
+     * Restores a physical base backup and replays archived WAL (point-in-time recovery). The backup
+     * of the source is one tar file, as written by {@code pg_basebackup -Ft -X fetch -D -},
+     * optionally gzip-compressed.
+     *
+     * @param walPath directory with the archived WAL segments, plain or {@code .gz}
+     * @param database database of the cluster that the checks run against
+     * @param user superuser of the cluster
+     * @param targetTime recover up to this instant; {@code null} replays all archived WAL
+     */
+    public record Physical(
+            Path walPath,
+            String database,
+            @DefaultValue("postgres") String user,
+            Instant targetTime) {}
 
     /** Supported encryption tools. */
     public enum DecryptionType {

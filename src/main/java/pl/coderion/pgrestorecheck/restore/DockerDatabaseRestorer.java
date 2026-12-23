@@ -1,12 +1,15 @@
 package pl.coderion.pgrestorecheck.restore;
 
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -83,16 +86,81 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             exec pg_restore "$@" -L /tmp/restore.toc "$dump"
             """;
 
+    private static final String WAL_PATH = "/wal";
+
+    // the server rejects the "Z" suffix in recovery_target_time, so the offset is spelled out
+    private static final DateTimeFormatter TARGET_TIME =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSSSSS'+00'").withZone(ZoneOffset.UTC);
+
+    /**
+     * Entrypoint of the container for a physical backup: unpacks the base backup into an empty data
+     * directory and starts Postgres in recovery mode. The arguments are passed to {@code postgres}.
+     * The host authentication of the source cluster is replaced, because its passwords are not
+     * known here.
+     */
+    private static final String PHYSICAL_SCRIPT =
+            """
+            set -euo pipefail
+            mkdir -p "$PGDATA"
+            gz=
+            [ "$(head -c 2 /backup/dump | od -An -tx1 | tr -d ' ')" = 1f8b ] && gz=z
+            tar -x${gz}f /backup/dump -C "$PGDATA"
+            [ -f "$PGDATA/PG_VERSION" ] || { echo "not a base backup: no PG_VERSION in the archive"; exit 1; }
+            backup_major=$(cat "$PGDATA/PG_VERSION")
+            image_major=$(postgres --version | sed -E 's/^[^0-9]*([0-9]+).*/\\1/')
+            [ "$backup_major" = "$image_major" ] || {
+              echo "the base backup is from PostgreSQL $backup_major but the target image runs $image_major;" \
+                "a physical backup needs the same major version"
+              exit 1
+            }
+            # Debian packages keep the configuration outside the data directory
+            touch "$PGDATA/postgresql.conf" "$PGDATA/pg_ident.conf" "$PGDATA/recovery.signal"
+            rm -f "$PGDATA/standby.signal"
+            printf 'local all all trust\nhost all all all scram-sha-256\n' > /tmp/pg_hba.conf
+            chmod 644 /tmp/pg_hba.conf
+            chown -R postgres:postgres "$PGDATA"
+            chmod 700 "$PGDATA"
+            exec gosu postgres postgres -D "$PGDATA" "$@"
+            """;
+
+    /**
+     * Server settings that override the source cluster's configuration, mostly so that the restored
+     * copy cannot reach production: no archiving, no replication, no subscriptions and no preloaded
+     * background workers.
+     */
+    private static final List<String> PHYSICAL_SETTINGS =
+            List.of(
+                    "hba_file=/tmp/pg_hba.conf",
+                    "listen_addresses=*",
+                    "port=5432",
+                    "unix_socket_directories=/var/run/postgresql",
+                    "ssl=off",
+                    "logging_collector=off",
+                    "log_statement=none",
+                    "default_transaction_read_only=off",
+                    "password_encryption=scram-sha-256",
+                    "archive_mode=off",
+                    "primary_conninfo=",
+                    "primary_slot_name=",
+                    "synchronous_standby_names=",
+                    "max_logical_replication_workers=0",
+                    "shared_preload_libraries=",
+                    "restore_command=if [ -f /wal/%f ]; then cp /wal/%f %p;"
+                            + " else [ -f /wal/%f.gz ] && gunzip -c /wal/%f.gz > %p; fi",
+                    "recovery_target_action=promote");
+
     private static final Logger log = LoggerFactory.getLogger(DockerDatabaseRestorer.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final DockerClient docker;
     private final RestoreCheckProperties.Docker cfg;
+    private final RestoreCheckProperties.Physical physical;
     private final Set<String> activeContainers = ConcurrentHashMap.newKeySet();
 
     public DockerDatabaseRestorer(DockerClient docker, RestoreCheckProperties props) {
         this.docker = docker;
         this.cfg = props.docker();
+        this.physical = props.source() == null ? null : props.source().physical();
     }
 
     @Override
@@ -146,6 +214,9 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     @Override
     public RestoredDatabase restore(
             Target target, BackupHandle backup, DumpInfo dump, String runId) {
+        if (dump.format() == Format.PHYSICAL) {
+            return restorePhysical(target, backup, runId);
+        }
         List<String> warnings = new ArrayList<>();
         String password = randomPassword();
         long startedAt = System.nanoTime();
@@ -213,7 +284,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                         warnings,
                         null);
             }
-            String url = jdbcUrl(containerId, publish);
+            String url = jdbcUrl(containerId, publish, DB);
             String id = containerId;
             return new RestoredDatabase(
                     url,
@@ -234,6 +305,144 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             cleanupAfterFailure(containerId);
             throw new RestoreException(describe(e), 0, serverVersion, warnings, e);
         }
+    }
+
+    // ---- physical backups -----------------------------------------------------------------------
+
+    private RestoredDatabase restorePhysical(Target target, BackupHandle backup, String runId) {
+        String password = randomPassword();
+        long startedAt = System.nanoTime();
+        String containerId = null;
+        String serverVersion = null;
+        try {
+            pullIfMissing(target.image());
+            boolean publish = !useContainerIp();
+            containerId = createPhysicalContainer(target, backup.file(), runId, publish);
+            activeContainers.add(containerId);
+            docker.startContainerCmd(containerId).exec();
+            long startupMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
+
+            long recoveryStart = System.nanoTime();
+            waitUntilRecovered(containerId, password, target.restoreTimeout());
+            long restoreMillis = Duration.ofNanos(System.nanoTime() - recoveryStart).toMillis();
+
+            serverVersion = physicalQuery(containerId, password, "show server_version");
+            log.info(
+                    "Recovery finished; last replayed transaction: {}",
+                    physicalQuery(
+                            containerId,
+                            password,
+                            "select coalesce(pg_last_xact_replay_timestamp()::text, 'none')"));
+            // the password is hex, so it needs no quoting beyond the literal
+            physicalQuery(
+                    containerId,
+                    password,
+                    "alter role \""
+                            + physical.user().replace("\"", "\"\"")
+                            + "\" password '"
+                            + password
+                            + "'");
+
+            String id = containerId;
+            return new RestoredDatabase(
+                    jdbcUrl(containerId, publish, physical.database()),
+                    physical.user(),
+                    password,
+                    () -> {
+                        activeContainers.remove(id);
+                        removeContainer(id);
+                    },
+                    startupMillis,
+                    restoreMillis,
+                    serverVersion,
+                    List.of());
+        } catch (RestoreException e) {
+            cleanupAfterFailure(containerId);
+            throw e;
+        } catch (Exception e) {
+            cleanupAfterFailure(containerId);
+            throw new RestoreException(describe(e), 0, serverVersion, List.of(), e);
+        }
+    }
+
+    private String createPhysicalContainer(
+            Target target, Path backupFile, String runId, boolean publish) {
+        List<String> args = new ArrayList<>();
+        for (String setting : PHYSICAL_SETTINGS) {
+            args.addAll(List.of("-c", setting));
+        }
+        if (physical.targetTime() != null) {
+            args.addAll(
+                    List.of(
+                            "-c",
+                            "recovery_target_time=" + TARGET_TIME.format(physical.targetTime())));
+        }
+        args.addAll(target.serverArgs());
+
+        List<String> entrypoint = List.of("bash", "-c", PHYSICAL_SCRIPT, "pgrc-physical");
+        return containerCommand(
+                        target,
+                        runId,
+                        publish,
+                        new Bind(
+                                backupFile.toAbsolutePath().toString(),
+                                new Volume(BACKUP_PATH),
+                                AccessMode.ro),
+                        new Bind(
+                                physical.walPath().toAbsolutePath().toString(),
+                                new Volume(WAL_PATH),
+                                AccessMode.ro))
+                .withEntrypoint(entrypoint)
+                .withCmd(args)
+                .exec()
+                .getId();
+    }
+
+    /** Waits until Postgres has replayed the WAL and left recovery. */
+    private void waitUntilRecovered(String containerId, String password, Duration timeout)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            InspectContainerResponse info = docker.inspectContainerCmd(containerId).exec();
+            if (!Boolean.TRUE.equals(info.getState().getRunning())) {
+                throw new RestoreException("Recovery failed: " + logTail(containerId));
+            }
+            ExecResult r =
+                    exec(
+                            containerId,
+                            password,
+                            Duration.ofSeconds(15),
+                            socketPsql("select pg_is_in_recovery()"));
+            if (r.exitCode() == 0 && r.stdout().trim().equals("f")) {
+                return;
+            }
+            Thread.sleep(500);
+        }
+        throw new RestoreException(
+                "Recovery did not finish within " + timeout + ": " + logTail(containerId));
+    }
+
+    private String physicalQuery(String containerId, String password, String sql) {
+        ExecResult r = exec(containerId, password, Duration.ofSeconds(30), socketPsql(sql));
+        if (r.exitCode() != 0) {
+            throw new RestoreException("Query failed: " + r.errorSummary());
+        }
+        return r.stdout().trim();
+    }
+
+    /** psql over the local socket, which the generated pg_hba.conf trusts. */
+    private String[] socketPsql(String sql) {
+        return new String[] {
+            "psql",
+            "-U",
+            physical.user(),
+            "-d",
+            physical.database(),
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-tAc",
+            sql
+        };
     }
 
     // ---- container lifecycle ------------------------------------------------------------------
@@ -258,34 +467,31 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             env.add("POSTGRES_INITDB_ARGS=" + target.initdbArgs());
         }
 
-        HostConfig host =
-                HostConfig.newHostConfig()
-                        .withBinds(
-                                new Bind(
-                                        backupFile.toAbsolutePath().toString(),
-                                        new Volume(BACKUP_PATH),
-                                        AccessMode.ro));
+        Bind backup =
+                new Bind(
+                        backupFile.toAbsolutePath().toString(),
+                        new Volume(BACKUP_PATH),
+                        AccessMode.ro);
+        return containerCommand(target, runId, publish, backup)
+                .withEnv(env)
+                .withCmd(cmd)
+                .exec()
+                .getId();
+    }
+
+    /** The parts every throwaway container shares: name, labels, port and read-only mounts. */
+    private CreateContainerCmd containerCommand(
+            Target target, String runId, boolean publish, Bind... binds) {
+        HostConfig host = HostConfig.newHostConfig().withBinds(binds);
         ExposedPort pg = ExposedPort.tcp(5432);
         if (publish) {
             host.withPortBindings(new PortBinding(Ports.Binding.bindIp("127.0.0.1"), pg));
         }
-
-        CreateContainerCmd create =
-                docker.createContainerCmd(target.image())
-                        .withName("pgrc-" + runId + "-" + sanitize(target.name()))
-                        .withLabels(
-                                Map.of(
-                                        LABEL,
-                                        "true",
-                                        LABEL_RUN,
-                                        runId,
-                                        LABEL_TARGET,
-                                        target.name()))
-                        .withEnv(env)
-                        .withCmd(cmd)
-                        .withExposedPorts(pg)
-                        .withHostConfig(host);
-        return create.exec().getId();
+        return docker.createContainerCmd(target.image())
+                .withName("pgrc-" + runId + "-" + sanitize(target.name()))
+                .withLabels(Map.of(LABEL, "true", LABEL_RUN, runId, LABEL_TARGET, target.name()))
+                .withExposedPorts(pg)
+                .withHostConfig(host);
     }
 
     private void cleanupAfterFailure(String containerId) {
@@ -387,7 +593,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         };
     }
 
-    private String jdbcUrl(String containerId, boolean published) {
+    private String jdbcUrl(String containerId, boolean published, String database) {
         InspectContainerResponse info = docker.inspectContainerCmd(containerId).exec();
         if (published) {
             Ports.Binding[] bindings =
@@ -395,7 +601,10 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             if (bindings == null || bindings.length == 0) {
                 throw new RestoreException("Docker did not publish the Postgres port");
             }
-            return "jdbc:postgresql://127.0.0.1:" + bindings[0].getHostPortSpec() + "/" + DB;
+            return "jdbc:postgresql://127.0.0.1:"
+                    + bindings[0].getHostPortSpec()
+                    + "/"
+                    + encode(database);
         }
         String ip = info.getNetworkSettings().getIpAddress();
         if (ip == null || ip.isBlank()) {
@@ -409,7 +618,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         if (ip == null) {
             throw new RestoreException("Could not determine the container IP address");
         }
-        return "jdbc:postgresql://" + ip + ":5432/" + DB;
+        return "jdbc:postgresql://" + ip + ":5432/" + encode(database);
     }
 
     // ---- commands
@@ -546,6 +755,10 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
     private static Integer parseMajor(String version) {
         return DumpHeaderReader.majorOf(version);
+    }
+
+    private static String encode(String database) {
+        return URLEncoder.encode(database, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private static String randomPassword() {

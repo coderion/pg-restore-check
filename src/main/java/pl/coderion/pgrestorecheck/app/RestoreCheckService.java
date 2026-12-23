@@ -153,7 +153,11 @@ public class RestoreCheckService {
                                         + ")");
                     }
                 }
-                DumpInfo dump = DumpHeaderReader.read(backup.file());
+                // a physical backup is unpacked inside the container, compressed or not
+                DumpInfo dump =
+                        props.source().physical() == null
+                                ? DumpHeaderReader.read(backup.file())
+                                : new DumpInfo(DumpInfo.Format.PHYSICAL, null, null, null);
                 boolean gzip = dump.format() == DumpInfo.Format.GZIP;
                 boolean restorable = !Boolean.FALSE.equals(verified);
                 BackupHandle restoreFrom = backup;

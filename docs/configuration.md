@@ -228,6 +228,49 @@ never logged and never part of an error message.
   source**. Without it Docker cannot see the file and the restore fails.
 * Files encrypted with a passphrase (instead of a key) are not supported: they need an interactive prompt.
 
+### Physical backups and point-in-time recovery: `source.physical`
+
+With this section the backup is not a logical dump but a base backup of the whole cluster. The tool unpacks it into a
+throwaway container, replays the archived WAL and then runs the checks.
+
+```yaml
+pg-restore-check:
+  source:
+    type: local
+    path: /backups
+    pattern: "base-*.tar.gz"
+    physical:
+      wal-path: /wal-archive
+      database: shop
+      # user: postgres
+      # target-time: "2026-12-23T09:30:00Z"
+```
+
+Take the backup as a single tar file:
+
+```bash
+pg_basebackup -Ft -z -X fetch -D - > base-$(date +%F).tar.gz
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `wal-path` | required | directory with the archived WAL segments (what your `archive_command` writes), plain or `.gz` |
+| `database` | required | database the checks run against |
+| `user` | `postgres` | a superuser of the cluster |
+| `target-time` | end of the archive | recover up to this instant; the run fails if the archive does not reach it |
+
+* The target image needs the **same major version** and architecture as the source cluster.
+* The base backup can come from any source type and can be age-encrypted. The WAL archive must be a local directory;
+  when the tool runs in a container, it needs the same path inside and outside it.
+* Without `target-time`, a missing segment ends the recovery early without an error. A freshness check on a table that
+  is written often catches this.
+* So that the copy cannot reach production, archiving, replication, subscriptions and `shared_preload_libraries` are
+  switched off. Add what your extensions need with `targets[].server-args`. Client authentication is replaced too.
+* If `max_connections` and similar settings live outside the data directory (Debian packages), pass the source values
+  in `targets[].server-args`; recovery refuses to start with lower ones.
+* `restore-timeout` limits the whole recovery. `extensions`, `jobs` and `restore-args` are ignored.
+* Not supported: clusters with tablespaces, incremental backups, pgBackRest and Barman repositories.
+
 ## `targets`: which Postgres versions to restore into
 
 Every target is a Docker image that is started for the restore and removed afterwards. Each gets its own result.
