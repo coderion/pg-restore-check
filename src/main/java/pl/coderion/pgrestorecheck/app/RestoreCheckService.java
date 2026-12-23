@@ -149,7 +149,10 @@ public class RestoreCheckService {
                                         + ")");
                     }
                 }
-                DumpInfo dump = DumpHeaderReader.read(backup.file());
+                DumpInfo dump =
+                        props.source().physical() == null
+                                ? DumpHeaderReader.read(backup.file())
+                                : new DumpInfo(DumpInfo.Format.PHYSICAL, null, null, null);
                 sourceReport =
                         new SourceReport(
                                 source.type(),

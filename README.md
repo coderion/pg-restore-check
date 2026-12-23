@@ -148,7 +148,9 @@ logged. See [SECURITY.md](SECURITY.md).
 ## Roadmap
 
 * Encrypted backups with GPG (age is supported, see [docs/configuration.md](docs/configuration.md#encrypted-backups-sourcedecryption)).
-* Physical backups and point-in-time recovery from WAL archives.
+* Physical backups: WAL archives outside a local directory, pgBackRest and Barman repositories, tablespaces (a
+  `pg_basebackup` tar with a local WAL directory is supported, see
+  [docs/configuration.md](docs/configuration.md#physical-backups-and-point-in-time-recovery-sourcephysical)).
 * E-mail and Slack notifiers; Prometheus textfile/pushgateway output for run-once mode.
 * Sampling-based row counts for huge tables; more built-in checks (sequence values, checksums per table).
 

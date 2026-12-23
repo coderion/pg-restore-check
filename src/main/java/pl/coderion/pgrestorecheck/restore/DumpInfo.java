@@ -16,6 +16,8 @@ public record DumpInfo(
         TAR,
         PLAIN,
         GZIP,
+        /** A base backup of the whole cluster, restored by replaying WAL. */
+        PHYSICAL,
         UNKNOWN
     }
 

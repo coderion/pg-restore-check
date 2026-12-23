@@ -135,6 +135,21 @@ public final class ConfigValidator {
             errors.add("source.max-retries must be >= 0");
         }
         validateDecryption(s.decryption(), errors);
+        validatePhysical(s.physical(), errors);
+    }
+
+    private static void validatePhysical(RestoreCheckProperties.Physical ph, List<String> errors) {
+        if (ph == null) {
+            return;
+        }
+        if (ph.walPath() == null) {
+            errors.add("source.physical.wal-path is required");
+        } else if (!Files.isDirectory(ph.walPath())) {
+            errors.add("source.physical.wal-path is not an existing directory: " + ph.walPath());
+        }
+        if (ph.database() == null || ph.database().isBlank()) {
+            errors.add("source.physical.database is required");
+        }
     }
 
     private static void validateDecryption(
