@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/coderion/pg-restore-check/compare/v1.2.0...v1.2.1) (2026-12-23)
+
+
+### Documentation
+
+* replace the story gif ([5d20918](https://github.com/coderion/pg-restore-check/commit/5d20918be6b111ab419cf1d10b50354923f7e672))
+* replace the story gif ([55e2e1e](https://github.com/coderion/pg-restore-check/commit/55e2e1e4c91e8ac54527f50ce65e39522e6a36d6))
+
 ## [1.2.0](https://github.com/coderion/pg-restore-check/compare/v1.1.0...v1.2.0) (2026-12-23)
 
 
