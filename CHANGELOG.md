@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/coderion/pg-restore-check/compare/v1.1.0...v1.2.0) (2026-12-23)
+
+
+### Features
+
+* restore gzip-compressed dumps ([e41f4ed](https://github.com/coderion/pg-restore-check/commit/e41f4ed9ed404c482ce07f66a61e4a8c2865796a))
+
 ## [1.1.0](https://github.com/coderion/pg-restore-check/compare/v1.0.1...v1.1.0) (2026-12-23)
 
 
