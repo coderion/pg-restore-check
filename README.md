@@ -138,7 +138,8 @@ logged. See [SECURITY.md](SECURITY.md).
 
 * The Docker daemon must be reachable; Windows containers are not supported.
 * Downloaded backups need free disk space equal to their size (local backups are used in place).
-* Gzip-compressed plain dumps are not supported; use `-Fc` or an uncompressed `.sql`.
+* A gzip-compressed dump (for example `shop.sql.gz`) is unpacked into `docker.work-dir` for the run, which needs free
+  space for the unpacked file. Other compressors (zstd, bzip2, xz) and ZIP archives are not supported.
 * Row counts use exact `count(*)`, which can be slow on very large tables.
 * `--no-owner --no-privileges` means ownership and grants are not verified.
 * Only one run executes at a time per process; several processes sharing a Docker daemon can see each other's

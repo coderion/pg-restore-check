@@ -299,6 +299,17 @@ not restore on an older server).
 
 Supported dump formats: `pg_dump -Fc` (custom, recommended), tar, and plain SQL (use `--no-owner` for plain dumps).
 
+Any of them may also be gzip-compressed, for example the output of `pg_dump shop | gzip > shop.sql.gz`. No setting is
+needed: gzip is recognised by the file content, not by the name (remember to let `source.pattern` match `*.gz`).
+
+* The backup is unpacked into a private directory in `docker.work-dir`, restored, and the unpacked copy is deleted.
+  The work directory therefore needs free space for the unpacked dump and, when the tool itself runs in a container,
+  the same path inside and outside it (see [examples](examples.md#docker-on-windows-and-linux)), also for a `local`
+  source.
+* `source.checksum` and the reported size and SHA-256 refer to the compressed file, as stored.
+* For an encrypted backup (`shop.sql.gz.age`) the order is: decrypt, then unpack.
+* The report shows the format as, for example, `PLAIN (gzip)`. A damaged or truncated gzip file fails the run.
+
 `pg_dump -n public` (for example the schema chosen in pgAdmin) writes `CREATE SCHEMA public` into the archive, which a
 fresh database already has. For custom and tar archives the tool skips just that one entry, so such backups restore
 normally. For plain SQL dumps remove the statement or dump without `-n public`, otherwise the restore stops with

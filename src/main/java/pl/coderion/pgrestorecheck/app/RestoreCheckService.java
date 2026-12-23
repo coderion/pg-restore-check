@@ -1,5 +1,6 @@
 package pl.coderion.pgrestorecheck.app;
 
+import java.io.EOFException;
 import java.sql.Connection;
 import java.time.Clock;
 import java.time.Duration;
@@ -9,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.zip.ZipException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +35,7 @@ import pl.coderion.pgrestorecheck.report.RunStatus;
 import pl.coderion.pgrestorecheck.restore.DatabaseRestorer;
 import pl.coderion.pgrestorecheck.restore.DumpHeaderReader;
 import pl.coderion.pgrestorecheck.restore.DumpInfo;
+import pl.coderion.pgrestorecheck.restore.GzipDump;
 import pl.coderion.pgrestorecheck.restore.RestoreException;
 import pl.coderion.pgrestorecheck.restore.RestoredDatabase;
 import pl.coderion.pgrestorecheck.source.BackupHandle;
@@ -117,6 +120,7 @@ public class RestoreCheckService {
                 return finish(runId, started, RunStatus.FAILED, problems, null, targets, rowCounts);
             }
 
+            GzipDump unpacked = null;
             try (backup) {
                 BackupMetadata md = backup.metadata();
                 String sha = ChecksumVerifier.sha256(backup.file());
@@ -149,10 +153,31 @@ public class RestoreCheckService {
                                         + ")");
                     }
                 }
+                // a physical backup is unpacked inside the container, compressed or not
                 DumpInfo dump =
                         props.source().physical() == null
                                 ? DumpHeaderReader.read(backup.file())
                                 : new DumpInfo(DumpInfo.Format.PHYSICAL, null, null, null);
+                boolean gzip = dump.format() == DumpInfo.Format.GZIP;
+                boolean restorable = !Boolean.FALSE.equals(verified);
+                BackupHandle restoreFrom = backup;
+                if (gzip && restorable) {
+                    try {
+                        unpacked = GzipDump.unpack(backup.file(), sourceFactory.workDir());
+                        dump = DumpHeaderReader.read(unpacked.file());
+                        restoreFrom = new BackupHandle(unpacked.file(), md, null);
+                        log.info("Backup {} unpacked from gzip", md.name());
+                    } catch (ZipException | EOFException e) {
+                        restorable = false;
+                        problems.add(
+                                "Backup could not be unpacked, the gzip data is damaged: "
+                                        + e.getMessage());
+                    }
+                }
+                String format = dump.format().name();
+                if (gzip && dump.format() != DumpInfo.Format.GZIP) {
+                    format += " (gzip)";
+                }
                 sourceReport =
                         new SourceReport(
                                 source.type(),
@@ -164,16 +189,20 @@ public class RestoreCheckService {
                                 sha,
                                 md.expectedSha256(),
                                 verified,
-                                dump.format().name(),
+                                format,
                                 dump.sourceVersion(),
                                 dump.pgDumpVersion());
 
                 if (Boolean.FALSE.equals(verified)) {
                     log.error("Checksum mismatch, the backup is not restored");
-                } else {
+                } else if (restorable) {
                     for (Target target : props.targets()) {
-                        targets.add(runTarget(target, backup, dump, checks, runId, rowCounts));
+                        targets.add(runTarget(target, restoreFrom, dump, checks, runId, rowCounts));
                     }
+                }
+            } finally {
+                if (unpacked != null) {
+                    unpacked.close();
                 }
             }
             boolean allOk =

@@ -226,8 +226,8 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             pullIfMissing(target.image());
             if (dump.format() == Format.GZIP) {
                 throw new RestoreException(
-                        "Compressed (gzip) dumps are not supported yet; "
-                                + "use pg_dump -Fc (custom format) or an uncompressed plain SQL dump");
+                        "The dump is still gzip-compressed after unpacking; "
+                                + "a backup compressed more than once is not supported");
             }
             boolean publish = !useContainerIp();
             containerId = createContainer(target, backup.file(), password, runId, publish);

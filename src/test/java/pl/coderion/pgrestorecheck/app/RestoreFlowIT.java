@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
 
 import com.github.dockerjava.api.DockerClient;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -255,6 +256,58 @@ class RestoreFlowIT {
 
         assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
         assertThat(report.source().dumpFormat()).isEqualTo("PLAIN");
+    }
+
+    private static Path gzip(Path file) throws Exception {
+        Path compressed = file.resolveSibling(file.getFileName() + ".gz");
+        try (var out = new GZIPOutputStream(Files.newOutputStream(compressed))) {
+            Files.copy(file, out);
+        }
+        Files.delete(file);
+        return compressed;
+    }
+
+    @Test
+    void gzippedPlainSqlDumpIsSupported() throws Exception {
+        Path dump = gzip(dump(source16, "db.sql", "-Fp", "--no-owner", "--no-privileges"));
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.sql.gz");
+        cfg.put("pg-restore-check.source.checksum", ChecksumVerifier.sha256(dump));
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        assertThat(report.source().dumpFormat()).isEqualTo("PLAIN (gzip)");
+        assertThat(report.source().dumpServerVersion()).startsWith("16.");
+        assertThat(report.source().checksumVerified()).isTrue();
+    }
+
+    @Test
+    void gzippedCustomDumpIsSupported() throws Exception {
+        gzip(dump16("db-latest.dump"));
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.dump.gz");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        assertThat(report.source().dumpFormat()).isEqualTo("CUSTOM (gzip)");
+    }
+
+    @Test
+    void truncatedGzipDumpFailsWithoutRestoring() throws Exception {
+        Path dump = gzip(dump16("db-latest.dump"));
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) / 2);
+        }
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.dump.gz");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("could not be unpacked"));
+        assertThat(report.targets()).isEmpty();
     }
 
     /**
