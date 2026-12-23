@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/pg-restore-check-story.gif" alt="Comic: an admin makes backups, production goes down, every restore fails, then pg-restore-check proves the backups work" width="720">
+  <img src="docs/pg-restore-check-story.gif" alt="an admin makes backups, production goes down, every restore fails, then pg-restore-check proves the backups work" width="720">
 </p>
 
 # pg-restore-check
