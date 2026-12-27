@@ -324,11 +324,16 @@ Physical backups (`pg_basebackup`, WAL archives) are out of scope.
 `connectivity` always runs first. Two more things are verified without any configuration:
 
 * **The dump is complete.** `psql` restores a cut off SQL file without an error, and `pg_restore` may do the same with a
-  tar archive. A dump written by `pg_dump` or `pg_dumpall` that lacks its end marker is therefore `FAILED` and not
+  tar archive or never finish. A dump written by `pg_dump` or `pg_dumpall` that lacks its end marker is therefore `FAILED` and not
   restored. SQL files from other tools have no such marker and are not judged.
 * **The database is not empty.** A backup of the wrong database restores perfectly, with nothing in it. A database
-  without tables fails with the check `contents`; one where all tables are empty (such as `pg_dump --schema-only`) gets a
-  warning. Set `allow-empty: true` at the top level if this is expected.
+  without tables fails the check `contents`; one where all tables are empty (such as `pg_dump --schema-only`) gets a
+  warning. Tables that belong to an extension (such as `spatial_ref_sys` of PostGIS) do not count. Set
+  `allow-empty: true` at the top level if this is expected.
+
+An SQL dump that selects its own database (`pg_dump --create`, `pg_dumpall`) puts its tables there and not into the
+database that is checked. Its tables are found, counted and listed as `database.schema`, and the report has a warning,
+but the entries under `checks` cannot see them. Use a dump made without `--create` to check such a database.
 
 Each entry of the list may enable several checks:
 
