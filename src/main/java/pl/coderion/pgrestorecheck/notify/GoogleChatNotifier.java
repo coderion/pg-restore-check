@@ -93,6 +93,7 @@ public class GoogleChatNotifier implements Notifier {
             if (!t.ok() && t.message() != null) {
                 sb.append("  ").append(t.message()).append('\n');
             }
+            t.warnings().forEach(w -> sb.append("  warning: ").append(w).append('\n'));
             t.checks().stream()
                     .filter(c -> c.status().name().equals("FAILED"))
                     .forEach(c ->
