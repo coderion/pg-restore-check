@@ -13,6 +13,7 @@ import org.springframework.boot.context.properties.source.ConfigurationPropertyS
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.util.unit.DataSize;
 
 import pl.coderion.pgrestorecheck.TestConfig;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.ConnectMode;
@@ -42,6 +43,7 @@ class ConfigBindingTest {
                 - name: production
                   image: postgres:16.4
                   extensions: [pgcrypto]
+                  shm-size: 1GB
                 - name: upgrade-candidate
                   image: postgres:17
               checks:
@@ -80,6 +82,8 @@ class ConfigBindingTest {
                 .containsExactly("production", "upgrade-candidate");
         assertThat(p.targets().get(0).extensions()).containsExactly("pgcrypto");
         assertThat(p.targets().get(0).startupTimeout()).isEqualTo(Duration.ofMinutes(2));
+        assertThat(p.targets().get(0).shmSize()).isEqualTo(DataSize.ofGigabytes(1));
+        assertThat(p.targets().get(1).shmSize()).isEqualTo(DataSize.ofMegabytes(256));
         assertThat(p.checks().get(0).minRows()).isEqualTo(1000);
         assertThat(p.checks().get(1).expect()).isEqualTo("> 0");
         assertThat(p.notifications().googleChatWebhookEnv()).isEqualTo("GCHAT_WEBHOOK");

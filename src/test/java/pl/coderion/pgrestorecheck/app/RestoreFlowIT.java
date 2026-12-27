@@ -38,6 +38,8 @@ import pl.coderion.pgrestorecheck.report.RunReport;
 import pl.coderion.pgrestorecheck.report.RunStatus;
 import pl.coderion.pgrestorecheck.restore.DockerClientFactory;
 import pl.coderion.pgrestorecheck.restore.DockerDatabaseRestorer;
+import pl.coderion.pgrestorecheck.restore.DumpHeaderReader;
+import pl.coderion.pgrestorecheck.source.BackupHandle;
 import pl.coderion.pgrestorecheck.source.BackupSourceFactory;
 import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
 
@@ -438,6 +440,32 @@ class RestoreFlowIT {
         report = run(cfg);
         assertThat(report.targets().get(0).checks())
                 .anySatisfy(c -> assertThat(c.message()).contains("does not exist"));
+    }
+
+    @Test
+    void targetContainerGetsTheConfiguredSharedMemory() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.targets[0].shm-size", "128MB");
+        RestoreCheckProperties props = TestConfig.bind(cfg);
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                "shm-test")) {
+            var containers =
+                    docker.listContainersCmd()
+                            .withLabelFilter(Map.of(DockerDatabaseRestorer.LABEL_RUN, "shm-test"))
+                            .exec();
+
+            assertThat(containers).hasSize(1);
+            var host = docker.inspectContainerCmd(containers.get(0).getId()).exec().getHostConfig();
+            assertThat(host.getShmSize()).isEqualTo(128L * 1024 * 1024);
+        }
     }
 
     @Test

@@ -284,6 +284,7 @@ targets:
     server-args: ["-c", "shared_buffers=512MB"]
     startup-timeout: 2m
     restore-timeout: 2h
+    shm-size: 1GB               # size of /dev/shm, default 256MB
     jobs: 4                     # pg_restore --jobs
     restore-args: ["--no-comments"]
   - name: upgrade-candidate
@@ -296,6 +297,12 @@ not restore on an older server).
 
 `pg_restore` runs inside the target container (so client and server versions always match) with
 `--no-owner --no-privileges --exit-on-error`: missing roles do not matter, any real error fails the target.
+
+`shm-size` limits `/dev/shm` in the target container, which Postgres uses for parallel queries and parallel index
+builds. Docker's own default of 64 MB is often too small for larger tables, so the tool uses 256 MB. Raise it when a
+restore or a check fails with `could not resize shared memory segment ... No space left on device`. It is a limit, not a
+reservation: only what is used counts against the memory of the host. Write it with a unit, for example `512MB` or
+`2GB`. It also applies to physical backups.
 
 Supported dump formats: `pg_dump -Fc` (custom, recommended), tar, and plain SQL (use `--no-owner` for plain dumps).
 
