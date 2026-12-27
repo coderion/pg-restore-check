@@ -26,7 +26,8 @@ public record RestoreCheckProperties(
         @DefaultValue Metrics metrics,
         @DefaultValue Docker docker,
         @DefaultValue("0") int keepReports,
-        @DefaultValue Web web) {
+        @DefaultValue Web web,
+        @DefaultValue("false") boolean allowEmpty) {
 
     public RestoreCheckProperties {
         targets = targets == null ? List.of() : List.copyOf(targets);

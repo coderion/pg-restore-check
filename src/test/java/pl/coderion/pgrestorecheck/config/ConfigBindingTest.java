@@ -66,10 +66,16 @@ class ConfigBindingTest {
     }
 
     @Test
+    void bindsAllowEmpty() throws Exception {
+        assertThat(bindYaml(YAML + "  allow-empty: true\n").allowEmpty()).isTrue();
+    }
+
+    @Test
     void bindsTheDocumentedExample() throws Exception {
         RestoreCheckProperties p = bindYaml(YAML);
 
         assertThat(p.mode()).isEqualTo(Mode.SCHEDULED);
+        assertThat(p.allowEmpty()).isFalse();
         assertThat(p.source().type()).isEqualTo(SourceType.HTTP);
         assertThat(p.source().maxAge()).isEqualTo(Duration.ofHours(26));
         assertThat(p.source().maxSize().toGigabytes()).isEqualTo(5);

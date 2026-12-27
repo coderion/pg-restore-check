@@ -14,8 +14,8 @@ import org.slf4j.LoggerFactory;
 import pl.coderion.pgrestorecheck.report.RunReport.TableCount;
 
 /**
- * Lists the user tables of the restored database with their exact row counts, for the report. It
- * never fails the run: problems are logged and the affected counts are left empty.
+ * Lists the user tables of the restored database with their exact row counts, for the report. A
+ * table that cannot be counted does not fail the run: the problem is logged and its count is empty.
  */
 public final class TableInventory {
 
@@ -41,9 +41,11 @@ public final class TableInventory {
     private TableInventory() {}
 
     /**
-     * @return the tables ordered by schema and name; empty if the list could not be read
+     * @return the tables ordered by schema and name
+     * @throws SQLException if the list could not be read
      */
-    public static List<TableCount> collect(Connection connection, Duration queryTimeout) {
+    public static List<TableCount> collect(Connection connection, Duration queryTimeout)
+            throws SQLException {
         List<String[]> names = new ArrayList<>();
         int timeout = (int) Math.max(1, queryTimeout.toSeconds());
         try (Statement st = connection.createStatement()) {
@@ -53,9 +55,6 @@ public final class TableInventory {
                     names.add(new String[] {rs.getString(1), rs.getString(2)});
                 }
             }
-        } catch (SQLException e) {
-            log.warn("Could not list the tables of the restored database: {}", e.getMessage());
-            return List.of();
         }
 
         List<TableCount> tables = new ArrayList<>(names.size());

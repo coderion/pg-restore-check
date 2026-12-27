@@ -21,7 +21,7 @@ import pl.coderion.pgrestorecheck.check.CheckResult;
 import pl.coderion.pgrestorecheck.check.CheckRunner;
 import pl.coderion.pgrestorecheck.check.CheckStatus;
 import pl.coderion.pgrestorecheck.check.HistoryStore;
-import pl.coderion.pgrestorecheck.check.TableInventory;
+import pl.coderion.pgrestorecheck.check.RestoredContents;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 import pl.coderion.pgrestorecheck.metrics.RestoreCheckMetrics;
@@ -29,10 +29,10 @@ import pl.coderion.pgrestorecheck.notify.NotificationDispatcher;
 import pl.coderion.pgrestorecheck.report.ReportWriter;
 import pl.coderion.pgrestorecheck.report.RunReport;
 import pl.coderion.pgrestorecheck.report.RunReport.SourceReport;
-import pl.coderion.pgrestorecheck.report.RunReport.TableCount;
 import pl.coderion.pgrestorecheck.report.RunReport.TargetReport;
 import pl.coderion.pgrestorecheck.report.RunStatus;
 import pl.coderion.pgrestorecheck.restore.DatabaseRestorer;
+import pl.coderion.pgrestorecheck.restore.DumpCompleteness;
 import pl.coderion.pgrestorecheck.restore.DumpHeaderReader;
 import pl.coderion.pgrestorecheck.restore.DumpInfo;
 import pl.coderion.pgrestorecheck.restore.GzipDump;
@@ -174,6 +174,14 @@ public class RestoreCheckService {
                                         + e.getMessage());
                     }
                 }
+                if (restorable) {
+                    String truncation =
+                            DumpCompleteness.findTruncation(restoreFrom.file(), dump.format());
+                    if (truncation != null) {
+                        restorable = false;
+                        problems.add("Backup is incomplete: " + truncation);
+                    }
+                }
                 String format = dump.format().name();
                 if (gzip && dump.format() != DumpInfo.Format.GZIP) {
                     format += " (gzip)";
@@ -230,7 +238,7 @@ public class RestoreCheckService {
         try (RestoredDatabase db = restorer.restore(target, backup, dump, runId)) {
             log.info("Restored in {} ms; running {} checks", db.restoreMillis(), checks.size());
             List<CheckResult> results;
-            List<TableCount> tables;
+            RestoredContents contents;
             try (Connection conn = db.connect()) {
                 CheckContext ctx =
                         new CheckContext(
@@ -238,9 +246,20 @@ public class RestoreCheckService {
                                 target.name(),
                                 history.previousRowCounts(target.name()),
                                 props.docker().checkTimeout());
-                results = checkRunner.run(checks, ctx);
+                results = new ArrayList<>(checkRunner.run(checks, ctx));
                 rowCounts.put(target.name(), ctx.observedRowCounts());
-                tables = TableInventory.collect(conn, props.docker().checkTimeout());
+                contents =
+                        RestoredContents.inspect(
+                                conn, props.docker().checkTimeout(), props.allowEmpty());
+            }
+            if (contents.failure() != null) {
+                log.error("Target '{}': {}", target.name(), contents.failure().message());
+                results.add(contents.failure());
+            }
+            List<String> warnings = new ArrayList<>(db.warnings());
+            if (contents.warning() != null) {
+                log.warn("Target '{}': {}", target.name(), contents.warning());
+                warnings.add(contents.warning());
             }
             boolean ok = results.stream().allMatch(r -> r.status() == CheckStatus.PASSED);
             return new TargetReport(
@@ -251,9 +270,9 @@ public class RestoreCheckService {
                     db.startupMillis(),
                     db.restoreMillis(),
                     ok ? "restored and verified" : "restored, but checks failed",
-                    db.warnings(),
+                    warnings,
                     results,
-                    tables);
+                    contents.tables());
         } catch (RestoreException e) {
             log.error("Restore into '{}' failed: {}", target.name(), e.getMessage());
             return new TargetReport(
