@@ -310,6 +310,71 @@ class RestoreFlowIT {
         assertThat(report.targets()).isEmpty();
     }
 
+    /** psql restores a cut off file without an error, so the tool has to notice it. */
+    @Test
+    void truncatedPlainSqlDumpFailsWithoutRestoring() throws Exception {
+        Path dump = dump(source16, "db.sql", "-Fp", "--no-owner", "--no-privileges");
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) / 2);
+        }
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.sql");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("Backup is incomplete"));
+        assertThat(report.targets()).isEmpty();
+    }
+
+    @Test
+    void tarDumpIsSupportedAndATruncatedOneFails() throws Exception {
+        Path dump = dump(source16, "db.tar", "-Ft");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.tar");
+        assertThat(run(cfg).status()).isEqualTo(RunStatus.OK);
+
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) * 9 / 10);
+        }
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("Backup is incomplete"));
+    }
+
+    private Map<String, Object> configWithoutChecks() {
+        Map<String, Object> cfg = baseConfig();
+        cfg.keySet().removeIf(k -> k.startsWith("pg-restore-check.checks"));
+        return cfg;
+    }
+
+    @Test
+    void backupWithoutTablesFailsUnlessAllowed() throws Exception {
+        dump(source16, "db-empty.dump", "-Fc", "--exclude-table=*");
+        Map<String, Object> cfg = configWithoutChecks();
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.failedChecks()).isEqualTo(1);
+        assertThat(report.targets().get(0).checks())
+                .anySatisfy(c -> assertThat(c.message()).contains("contains no tables"));
+
+        cfg.put("pg-restore-check.allow-empty", "true");
+        assertThat(run(cfg).status()).isEqualTo(RunStatus.OK);
+    }
+
+    @Test
+    void schemaOnlyBackupIsAcceptedWithAWarning() throws Exception {
+        dump(source16, "db-schema.dump", "-Fc", "--schema-only");
+
+        RunReport report = run(configWithoutChecks());
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        assertThat(report.targets().get(0).warnings()).anyMatch(w -> w.contains("are empty"));
+    }
+
     /**
      * {@code pg_dump -n public} (e.g. choosing the schema in pgAdmin) writes {@code CREATE SCHEMA
      * public} into the archive. A fresh database already has that schema, so the restore has to

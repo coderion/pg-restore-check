@@ -96,7 +96,7 @@ Good to know:
 * Your backup is mounted read-only and never modified. The Postgres container and all temporary files are removed
   afterwards, also after a failure.
 * Supported dumps: `pg_dump -Fc` (custom, recommended), tar and plain SQL.
-* With nothing else configured the check proves that the backup restores and the database accepts a connection. To
+* With nothing else configured the check proves that the backup is complete, restores, and contains tables. To
   also check that it contains the right data (row counts, foreign keys, your own SQL), see
   [Configuration](docs/configuration.md#checks-what-must-be-true-after-the-restore).
 * On Linux the files in `reports/` belong to root (the container's user).
