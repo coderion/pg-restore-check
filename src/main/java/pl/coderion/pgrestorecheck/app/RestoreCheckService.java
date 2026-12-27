@@ -250,11 +250,14 @@ public class RestoreCheckService {
                 rowCounts.put(target.name(), ctx.observedRowCounts());
                 contents =
                         RestoredContents.inspect(
-                                conn, props.docker().checkTimeout(), props.allowEmpty());
+                                conn,
+                                db::connectTo,
+                                props.docker().checkTimeout(),
+                                props.allowEmpty());
             }
-            if (contents.failure() != null) {
-                log.error("Target '{}': {}", target.name(), contents.failure().message());
-                results.add(contents.failure());
+            results.add(contents.check());
+            if (contents.check().status() == CheckStatus.FAILED) {
+                log.error("Target '{}': {}", target.name(), contents.check().message());
             }
             List<String> warnings = new ArrayList<>(db.warnings());
             if (contents.warning() != null) {

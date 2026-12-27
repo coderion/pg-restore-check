@@ -23,7 +23,8 @@ public final class TableInventory {
 
     /**
      * Ordinary and partitioned tables outside the system schemas. Partitions are not listed on
-     * their own: the count of the partitioned parent already includes them.
+     * their own: the count of the partitioned parent already includes them. Tables that belong to
+     * an extension (such as spatial_ref_sys of PostGIS) are not data from the backup.
      */
     private static final String LIST_TABLES =
             """
@@ -35,10 +36,36 @@ public final class TableInventory {
               and n.nspname not in ('pg_catalog', 'information_schema')
               and n.nspname not like 'pg\\_toast%'
               and n.nspname not like 'pg\\_temp%'
+              and not exists (
+                select 1 from pg_depend d
+                where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
             order by n.nspname, c.relname
             """;
 
+    /** The other databases a dump may have created, for example {@code pg_dump --create}. */
+    private static final String LIST_OTHER_DATABASES =
+            """
+            select datname
+            from pg_database
+            where not datistemplate and datallowconn and datname <> current_database()
+            order by datname
+            """;
+
     private TableInventory() {}
+
+    static List<String> otherDatabases(Connection connection, Duration queryTimeout)
+            throws SQLException {
+        List<String> names = new ArrayList<>();
+        try (Statement st = connection.createStatement()) {
+            st.setQueryTimeout((int) Math.max(1, queryTimeout.toSeconds()));
+            try (ResultSet rs = st.executeQuery(LIST_OTHER_DATABASES)) {
+                while (rs.next()) {
+                    names.add(rs.getString(1));
+                }
+            }
+        }
+        return names;
+    }
 
     /**
      * @return the tables ordered by schema and name
