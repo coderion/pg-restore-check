@@ -483,9 +483,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     private CreateContainerCmd containerCommand(
             Target target, String runId, boolean publish, Bind... binds) {
         HostConfig host =
-                HostConfig.newHostConfig()
-                        .withBinds(binds)
-                        .withShmSize(target.shmSize().toBytes());
+                HostConfig.newHostConfig().withBinds(binds).withShmSize(target.shmSize().toBytes());
         ExposedPort pg = ExposedPort.tcp(5432);
         if (publish) {
             host.withPortBindings(new PortBinding(Ports.Binding.bindIp("127.0.0.1"), pg));
