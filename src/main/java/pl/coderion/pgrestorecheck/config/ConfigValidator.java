@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.scheduling.support.CronExpression;
+import org.springframework.util.unit.DataSize;
 
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
@@ -18,6 +19,8 @@ import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 public final class ConfigValidator {
 
     private static final Pattern EXTENSION = Pattern.compile("[A-Za-z0-9_\\-]+");
+
+    private static final DataSize MIN_SHM_SIZE = DataSize.ofMegabytes(1);
 
     private ConfigValidator() {}
 
@@ -37,6 +40,14 @@ public final class ConfigValidator {
             }
             if (t.jobs() < 1) {
                 errors.add("targets[" + t.name() + "].jobs must be >= 1");
+            }
+            // a number without a unit is read as bytes, and Docker replaces 0 with its own default
+            if (t.shmSize().toBytes() < MIN_SHM_SIZE.toBytes()) {
+                errors.add(
+                        "targets["
+                                + t.name()
+                                + "].shm-size must be at least 1MB; write it with a unit, for"
+                                + " example 512MB");
             }
             for (String ext : t.extensions()) {
                 if (!EXTENSION.matcher(ext).matches()) {

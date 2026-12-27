@@ -301,8 +301,10 @@ not restore on an older server).
 `shm-size` limits `/dev/shm` in the target container, which Postgres uses for parallel queries and parallel index
 builds. Docker's own default of 64 MB is often too small for larger tables, so the tool uses 256 MB. Raise it when a
 restore or a check fails with `could not resize shared memory segment ... No space left on device`. It is a limit, not a
-reservation: only what is used counts against the memory of the host. Write it with a unit, for example `512MB` or
-`2GB`. It also applies to physical backups.
+reservation: only what is used counts against the memory of the host. It also applies to physical backups.
+
+Write it with a unit in capital letters, for example `512MB` or `2GB`. The short form of `docker run --shm-size`
+(`512m`, `2g`) is not accepted, a number without a unit means bytes, and values below 1 MB are rejected.
 
 Supported dump formats: `pg_dump -Fc` (custom, recommended), tar, and plain SQL (use `--no-owner` for plain dumps).
 

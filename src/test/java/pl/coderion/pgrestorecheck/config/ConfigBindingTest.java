@@ -141,6 +141,27 @@ class ConfigBindingTest {
     }
 
     @Test
+    void rejectsSharedMemoryBelowOneMegabyte(@TempDir Path dir) {
+        for (String size : new String[] {"512", "0", "-1MB"}) {
+            Map<String, Object> m =
+                    Map.of(
+                            "pg-restore-check.source.type",
+                            "local",
+                            "pg-restore-check.source.path",
+                            dir.toString(),
+                            "pg-restore-check.targets[0].image",
+                            "postgres:16",
+                            "pg-restore-check.targets[0].shm-size",
+                            size);
+            assertThat(ConfigValidator.findProblems(TestConfig.bind(m)))
+                    .as(size)
+                    .singleElement()
+                    .asString()
+                    .contains("shm-size must be at least 1MB");
+        }
+    }
+
+    @Test
     void acceptsMinimalLocalConfig(@TempDir Path dir) {
         Map<String, Object> m =
                 Map.of(
