@@ -44,6 +44,7 @@ import pl.coderion.pgrestorecheck.source.BackupSourceFactory;
 import pl.coderion.pgrestorecheck.source.ChecksumVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * End-to-end tests with real Postgres containers: a fixture database is dumped with {@code pg_dump}
@@ -465,6 +466,53 @@ class RestoreFlowIT {
             assertThat(containers).hasSize(1);
             var host = docker.inspectContainerCmd(containers.get(0).getId()).exec().getHostConfig();
             assertThat(host.getShmSize()).isEqualTo(128L * 1024 * 1024);
+        }
+    }
+
+    @Test
+    void parallelJoinNeedsEnoughSharedMemory() throws Exception {
+        Path dump = dump16("db-latest.dump");
+
+        assertThatThrownBy(() -> parallelJoin(dump, "4MB", "shm-small"))
+                .hasMessageContaining("could not resize shared memory segment");
+        // no shm-size: the default of the tool
+        assertThat(parallelJoin(dump, null, "shm-default")).isEqualTo(200_000);
+    }
+
+    /** Restores the dump and runs a parallel hash join that needs several MB of /dev/shm. */
+    private long parallelJoin(Path dump, String shmSize, String runId) throws Exception {
+        Map<String, Object> cfg = baseConfig();
+        if (shmSize != null) {
+            cfg.put("pg-restore-check.targets[0].shm-size", shmSize);
+        }
+        RestoreCheckProperties props = TestConfig.bind(cfg);
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                runId);
+                Connection conn = db.connect();
+                Statement st = conn.createStatement()) {
+            st.execute(
+                    "create table big as select g as id, repeat('x', 100) as filler "
+                            + "from generate_series(1, 200000) g");
+            st.execute("analyze big");
+            st.execute("set parallel_setup_cost = 0");
+            st.execute("set parallel_tuple_cost = 0");
+            st.execute("set min_parallel_table_scan_size = 0");
+            st.execute("set max_parallel_workers_per_gather = 2");
+            st.execute("set work_mem = '256MB'");
+            st.execute("set enable_mergejoin = off");
+            st.execute("set enable_nestloop = off");
+            try (var rs =
+                    st.executeQuery("select count(*) from big a join big b using (id, filler)")) {
+                rs.next();
+                return rs.getLong(1);
+            }
         }
     }
 
