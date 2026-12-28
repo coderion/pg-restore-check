@@ -43,6 +43,7 @@ public class SlackNotifier implements Notifier {
             log.warn("Slack notification skipped: environment variable {} is not set", envName);
             return;
         }
+        url = url.strip();
         String body = MAPPER.writeValueAsString(Map.of("text", escape(RunSummary.text(report))));
         post.send("Slack", url, null, body);
     }

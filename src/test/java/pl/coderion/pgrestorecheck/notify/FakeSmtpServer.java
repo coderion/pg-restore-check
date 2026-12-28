@@ -8,25 +8,43 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
-/** Just enough SMTP, without TLS or login, to receive what the tool sends. */
+/** Just enough SMTP, without TLS, to receive what the tool sends. */
 public final class FakeSmtpServer implements AutoCloseable {
 
     private final ServerSocket server;
-    private final boolean rejectRecipients;
+    private final Predicate<String> rejected;
+    private final String password;
+    private final List<String> logins = new CopyOnWriteArrayList<>();
     private final List<String> recipients = new CopyOnWriteArrayList<>();
     private final List<String> messages = new CopyOnWriteArrayList<>();
 
     public FakeSmtpServer(boolean rejectRecipients) throws IOException {
-        this.rejectRecipients = rejectRecipients;
+        this(address -> rejectRecipients, null);
+    }
+
+    /**
+     * @param rejected which recipients get a 550
+     * @param password the only one {@code AUTH PLAIN} accepts; {@code null}: no login offered
+     */
+    public FakeSmtpServer(Predicate<String> rejected, String password) throws IOException {
+        this.rejected = rejected;
+        this.password = password;
         this.server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
         Thread.ofVirtual().start(this::serve);
     }
 
     public int port() {
         return server.getLocalPort();
+    }
+
+    /** {@code user:password} of every login attempt. */
+    public List<String> logins() {
+        return logins;
     }
 
     public List<String> recipients() {
@@ -56,11 +74,30 @@ public final class FakeSmtpServer implements AutoCloseable {
         reply(out, "220 fake");
         String line;
         while ((line = in.readLine()) != null) {
-            if (line.startsWith("RCPT")) {
-                if (rejectRecipients) {
+            if (password != null && line.startsWith("EHLO")) {
+                reply(out, "250-fake\r\n250 AUTH PLAIN");
+            } else if (line.startsWith("AUTH PLAIN")) {
+                String encoded = line.substring("AUTH PLAIN".length()).strip();
+                if (encoded.isEmpty()) {
+                    reply(out, "334 ");
+                    encoded = in.readLine();
+                }
+                // authorization id, user, password, separated by NUL
+                String[] parts =
+                        new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8)
+                                .split("\0");
+                logins.add(parts[parts.length - 2] + ":" + parts[parts.length - 1]);
+                reply(
+                        out,
+                        parts[parts.length - 1].equals(password)
+                                ? "235 welcome"
+                                : "535 authentication failed");
+            } else if (line.startsWith("RCPT")) {
+                String address = line.substring(line.indexOf('<') + 1, line.indexOf('>'));
+                if (rejected.test(address)) {
                     reply(out, "550 no such user");
                 } else {
-                    recipients.add(line.substring(line.indexOf('<') + 1, line.indexOf('>')));
+                    recipients.add(address);
                     reply(out, "250 ok");
                 }
             } else if (line.equals("DATA")) {

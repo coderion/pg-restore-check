@@ -102,7 +102,8 @@ public class AppConfiguration {
     @ConditionalOnProperty(prefix = "pg-restore-check.notify.webhook", name = "url-env")
     Notifier webhookNotifier(RestoreCheckProperties props) {
         var webhook = props.notifications().webhook();
-        return new WebhookNotifier(webhook.urlEnv(), webhook.authorizationEnv());
+        return new WebhookNotifier(
+                webhook.urlEnv(), webhook.authorizationEnv(), webhook.allowInsecureHttp());
     }
 
     @Bean

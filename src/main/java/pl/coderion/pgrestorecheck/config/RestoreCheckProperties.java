@@ -207,8 +207,14 @@ public record RestoreCheckProperties(
             Email email,
             @DefaultValue("false") boolean onSuccess) {}
 
-    /** A generic HTTP endpoint; both values name environment variables. */
-    public record Webhook(String urlEnv, String authorizationEnv) {}
+    /**
+     * A generic HTTP endpoint. The first two values name environment variables; plain {@code
+     * http://} is refused unless allowed.
+     */
+    public record Webhook(
+            String urlEnv,
+            String authorizationEnv,
+            @DefaultValue("false") boolean allowInsecureHttp) {}
 
     /** SMTP delivery. The password is read from the variable named by {@code passwordFromEnv}. */
     public record Email(

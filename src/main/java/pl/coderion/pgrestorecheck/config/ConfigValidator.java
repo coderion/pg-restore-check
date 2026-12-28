@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.util.unit.DataSize;
 
@@ -89,11 +91,29 @@ public final class ConfigValidator {
         if (isBlank(email.host()) || isBlank(email.from()) || email.to().isEmpty()) {
             errors.add("notify.email needs host, from and at least one address in to");
         }
+        if (!isBlank(email.from()) && !isMailAddress(email.from())) {
+            errors.add("notify.email.from: not an e-mail address: " + email.from());
+        }
+        for (String to : email.to()) {
+            if (!isMailAddress(to)) {
+                errors.add("notify.email.to: not an e-mail address: " + to);
+            }
+        }
         if (isBlank(email.username()) != isBlank(email.passwordFromEnv())) {
             errors.add("notify.email.username and password-from-env must be set together");
         }
         if (email.security() == MailSecurity.NONE && !isBlank(email.username())) {
             errors.add("notify.email: security none would send the password unencrypted");
+        }
+    }
+
+    private static boolean isMailAddress(String value) {
+        try {
+            var address = new InternetAddress(value, true);
+            address.validate();
+            return true;
+        } catch (AddressException e) {
+            return false;
         }
     }
 

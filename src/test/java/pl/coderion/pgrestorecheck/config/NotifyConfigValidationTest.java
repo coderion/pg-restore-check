@@ -54,6 +54,27 @@ class NotifyConfigValidationTest {
     }
 
     @Test
+    void rejectsAddressesThatCannotBeMailedTo() {
+        assertThat(
+                        problems(
+                                "email.host", "smtp.example.com",
+                                "email.from", "not an address",
+                                "email.to", "ops@example.com,dba"))
+                .anyMatch(p -> p.startsWith("notify.email.from"))
+                .anyMatch(p -> p.startsWith("notify.email.to") && p.endsWith("dba"));
+    }
+
+    @Test
+    void acceptsAnAddressWithADisplayName() {
+        assertThat(
+                        problems(
+                                "email.host", "smtp.example.com",
+                                "email.from", "Restore check <check@example.com>",
+                                "email.to", "ops@example.com"))
+                .isEmpty();
+    }
+
+    @Test
     void rejectsAPasswordOverAnUnencryptedConnection() {
         assertThat(
                         problems(

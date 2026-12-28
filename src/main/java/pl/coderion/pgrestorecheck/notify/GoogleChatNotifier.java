@@ -46,7 +46,17 @@ public class GoogleChatNotifier implements Notifier {
                     envName);
             return;
         }
-        String body = MAPPER.writeValueAsString(Map.of("text", RunSummary.text(report)));
+        url = url.strip();
+        String body =
+                MAPPER.writeValueAsString(Map.of("text", withoutMentions(RunSummary.text(report))));
         post.send("Google Chat", url, null, body);
+    }
+
+    /**
+     * Google Chat reads {@code <users/all>} as a mention of the whole space; a zero-width space
+     * keeps the text readable and takes the meaning away.
+     */
+    static String withoutMentions(String text) {
+        return text.replace("<", "<\u200B");
     }
 }

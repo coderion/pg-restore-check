@@ -157,12 +157,14 @@ failed checks and warnings.
 
 The whole report, the same JSON as in `report-dir`, is sent with `POST` and `Content-Type: application/json`.
 `authorization-env` names a variable whose value becomes the `Authorization` header, for example `Bearer <token>`.
-Use it for your own service, or for a tool that turns JSON into tickets or pages.
+Use it for your own service, or for a tool that turns JSON into tickets or pages. A plain `http://` URL is refused;
+for an endpoint in a trusted network set `webhook.allow-insecure-http: true`.
 
 ### E-mail
 
 The subject is `pg-restore-check: <status> (<backup file>)`, the text is the same summary as in the chats. With
 `starttls` and `tls` the certificate of the server is checked; `starttls` never falls back to plain text. `none` is
-for a relay in a trusted network and does not allow a password.
+for a relay in a trusted network and does not allow a password. When the server refuses some of the addresses, the
+others still get the message and the refusal is logged.
 
 To add another channel, implement `Notifier` and register it as a Spring bean.
