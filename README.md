@@ -55,29 +55,26 @@ first run. Replace `mydb.backup` with the file name and `postgres:16` with the P
 ```bash
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$PWD:$PWD" \
+  -v "$PWD:/backups:ro" \
+  -v "$PWD/reports:/reports" \
   -e PG_RESTORE_CHECK_SOURCE_TYPE=local \
-  -e PG_RESTORE_CHECK_SOURCE_PATH="$PWD" \
+  -e PG_RESTORE_CHECK_SOURCE_PATH=/backups \
   -e PG_RESTORE_CHECK_SOURCE_PATTERN=mydb.backup \
   -e PG_RESTORE_CHECK_TARGETS_0_IMAGE=postgres:16 \
-  -e PG_RESTORE_CHECK_REPORT_DIR="$PWD/reports" \
   coderion/pg-restore-check
 ```
 
 *Windows (PowerShell)*
 
 ```powershell
-$here  = (Get-Location).Path -replace '\\','/'
-$posix = '/' + $here.Substring(0,1).ToLower() + $here.Substring(2)
-
 docker run --rm `
   -v /var/run/docker.sock:/var/run/docker.sock `
-  -v "${here}:${posix}" `
+  -v "${PWD}:/backups:ro" `
+  -v "${PWD}/reports:/reports" `
   -e PG_RESTORE_CHECK_SOURCE_TYPE=local `
-  -e "PG_RESTORE_CHECK_SOURCE_PATH=${posix}" `
+  -e PG_RESTORE_CHECK_SOURCE_PATH=/backups `
   -e PG_RESTORE_CHECK_SOURCE_PATTERN=mydb.backup `
   -e PG_RESTORE_CHECK_TARGETS_0_IMAGE=postgres:16 `
-  -e "PG_RESTORE_CHECK_REPORT_DIR=${posix}/reports" `
   coderion/pg-restore-check
 ```
 
