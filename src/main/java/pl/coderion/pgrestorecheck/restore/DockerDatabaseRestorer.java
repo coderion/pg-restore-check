@@ -25,6 +25,7 @@ import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.CreateContainerCmd;
 import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.command.InspectExecResponse;
+import com.github.dockerjava.api.exception.ConflictException;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.AccessMode;
 import com.github.dockerjava.api.model.Bind;
@@ -43,6 +44,7 @@ import org.slf4j.LoggerFactory;
 
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.BackupTransfer;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Network;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
 import pl.coderion.pgrestorecheck.source.BackupHandle;
@@ -57,8 +59,8 @@ import pl.coderion.pgrestorecheck.source.BackupHandle;
  *       versions match.
  *   <li>The backup file is streamed into the container, or bind-mounted read-only ({@code
  *       docker.backup-transfer}); it is never loaded into memory.
- *   <li>The database password is random and never logged; the port is only published on 127.0.0.1
- *       (or the container IP is used when this tool itself runs in Docker).
+ *   <li>The container has no network: JDBC goes through {@code docker exec} ({@link ExecTunnel}).
+ *       The database password is random and never logged.
  *   <li>Containers carry labels so that leftovers of crashed runs can be found and removed.
  * </ul>
  */
@@ -233,12 +235,15 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                         "The dump is still gzip-compressed after unpacking; "
                                 + "a backup compressed more than once is not supported");
             }
-            boolean publish = !useContainerIp();
-            Created created = createContainer(target, backup.file(), password, runId, publish);
+            Access access = access();
+            Created created = createContainer(target, backup.file(), password, runId, access);
             containerId = created.id();
             docker.startContainerCmd(containerId).exec();
 
             waitUntilReady(containerId, password, target.startupTimeout());
+            if (access == Access.EXEC) {
+                requireTunnelTools(containerId, password, target.image());
+            }
             serverVersion = queryScalar(containerId, password, "show server_version");
             Integer targetMajor = parseMajor(serverVersion);
             if (dump.sourceMajor() != null
@@ -288,13 +293,14 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                         warnings,
                         null);
             }
-            String url = jdbcUrl(containerId, publish, DB);
+            Route route = route(containerId, access, DB);
             String id = containerId;
             return new RestoredDatabase(
-                    url,
+                    route.jdbcUrl(),
                     USER,
                     password,
                     () -> {
+                        route.close().run();
                         activeContainers.remove(id);
                         removeContainer(id);
                     },
@@ -320,11 +326,16 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         String serverVersion = null;
         try {
             pullIfMissing(target.image());
-            boolean publish = !useContainerIp();
-            Created created = createPhysicalContainer(target, backup.file(), runId, publish);
+            Access access = access();
+            Created created = createPhysicalContainer(target, backup.file(), runId, access);
             containerId = created.id();
             docker.startContainerCmd(containerId).exec();
             long startupMillis = startupMillis(startedAt, System.nanoTime(), created.copyNanos());
+
+            if (access == Access.EXEC) {
+                // before the recovery, which can take hours
+                requireTunnelTools(containerId, password, target.image());
+            }
 
             long recoveryStart = System.nanoTime();
             waitUntilRecovered(containerId, password, target.restoreTimeout());
@@ -348,11 +359,13 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                             + "'");
 
             String id = containerId;
+            Route route = route(containerId, access, physical.database());
             return new RestoredDatabase(
-                    jdbcUrl(containerId, publish, physical.database()),
+                    route.jdbcUrl(),
                     physical.user(),
                     password,
                     () -> {
+                        route.close().run();
                         activeContainers.remove(id);
                         removeContainer(id);
                     },
@@ -370,7 +383,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     }
 
     private Created createPhysicalContainer(
-            Target target, Path backupFile, String runId, boolean publish)
+            Target target, Path backupFile, String runId, Access access)
             throws IOException, InterruptedException {
         List<String> args = new ArrayList<>();
         for (String setting : PHYSICAL_SETTINGS) {
@@ -393,7 +406,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                         ? name -> true
                         : WalSelection.neededFor(backupFile);
         return createWithFiles(
-                containerCommand(target, runId, publish).withEntrypoint(entrypoint).withCmd(args),
+                containerCommand(target, runId, access).withEntrypoint(entrypoint).withCmd(args),
                 files,
                 neededWal,
                 target.restoreTimeout());
@@ -408,14 +421,19 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             if (!Boolean.TRUE.equals(info.getState().getRunning())) {
                 throw new RestoreException("Recovery failed: " + logTail(containerId));
             }
-            ExecResult r =
-                    exec(
-                            containerId,
-                            password,
-                            Duration.ofSeconds(15),
-                            socketPsql("select pg_is_in_recovery()"));
-            if (r.exitCode() == 0 && r.stdout().trim().equals("f")) {
-                return;
+            try {
+                ExecResult r =
+                        exec(
+                                containerId,
+                                password,
+                                Duration.ofSeconds(15),
+                                socketPsql("select pg_is_in_recovery()"));
+                if (r.exitCode() == 0 && r.stdout().trim().equals("f")) {
+                    return;
+                }
+            } catch (ConflictException | NotFoundException e) {
+                // the server stopped after the state was read; the next round reports why
+                log.debug("The container stopped during the recovery: {}", e.getMessage());
             }
             Thread.sleep(500);
         }
@@ -449,7 +467,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     // ---- container lifecycle ------------------------------------------------------------------
 
     private Created createContainer(
-            Target target, Path backupFile, String password, String runId, boolean publish)
+            Target target, Path backupFile, String password, String runId, Access access)
             throws IOException, InterruptedException {
         List<String> cmd =
                 new ArrayList<>(
@@ -465,12 +483,18 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
         List<String> env =
                 new ArrayList<>(List.of("POSTGRES_PASSWORD=" + password, "POSTGRES_DB=" + DB));
-        if (target.initdbArgs() != null && !target.initdbArgs().isBlank()) {
-            env.add("POSTGRES_INITDB_ARGS=" + target.initdbArgs());
+        // without a network the image's own setting is read, so that the added flag does not lose
+        // it
+        String initdbArgs =
+                access == Access.EXEC
+                        ? tunnelInitdbArgs(imageEnv(target.image()), target.initdbArgs())
+                        : target.initdbArgs();
+        if (initdbArgs != null && !initdbArgs.isBlank()) {
+            env.add("POSTGRES_INITDB_ARGS=" + initdbArgs);
         }
 
         return createWithFiles(
-                containerCommand(target, runId, publish).withEnv(env).withCmd(cmd),
+                containerCommand(target, runId, access).withEnv(env).withCmd(cmd),
                 Map.of(BACKUP_PATH, backupFile),
                 name -> true,
                 target.restoreTimeout());
@@ -530,10 +554,13 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     }
 
     /** The parts every throwaway container shares: name, labels, port and shared memory. */
-    private CreateContainerCmd containerCommand(Target target, String runId, boolean publish) {
+    private CreateContainerCmd containerCommand(Target target, String runId, Access access) {
         HostConfig host = HostConfig.newHostConfig().withShmSize(target.shmSize().toBytes());
         ExposedPort pg = ExposedPort.tcp(5432);
-        if (publish) {
+        if (access == Access.EXEC) {
+            // the restored data is real: nothing in this container can send it anywhere
+            host.withNetworkMode("none");
+        } else if (access == Access.PUBLISHED_PORT) {
             host.withPortBindings(new PortBinding(Ports.Binding.bindIp("127.0.0.1"), pg));
         }
         return docker.createContainerCmd(target.image())
@@ -634,26 +661,43 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         return r.stdout().trim();
     }
 
-    private boolean useContainerIp() {
-        return switch (cfg.connectMode()) {
-            case CONTAINER_IP -> true;
-            case PUBLISHED_PORT -> false;
-            case AUTO -> Files.exists(Path.of("/.dockerenv"));
-        };
+    /** How JDBC gets to the database; without a network there is only one way. */
+    private enum Access {
+        EXEC,
+        PUBLISHED_PORT,
+        CONTAINER_IP
     }
 
-    private String jdbcUrl(String containerId, boolean published, String database) {
+    private Access access() {
+        if (cfg.network() == Network.NONE) {
+            return Access.EXEC;
+        }
+        boolean containerIp =
+                switch (cfg.connectMode()) {
+                    case CONTAINER_IP -> true;
+                    case PUBLISHED_PORT -> false;
+                    case AUTO -> Files.exists(Path.of("/.dockerenv"));
+                };
+        return containerIp ? Access.CONTAINER_IP : Access.PUBLISHED_PORT;
+    }
+
+    /** Where JDBC connects to, and how to shut that way again. */
+    private record Route(String jdbcUrl, Runnable close) {}
+
+    private Route route(String containerId, Access access, String database) throws IOException {
+        if (access == Access.EXEC) {
+            ExecTunnel tunnel = ExecTunnel.open(docker, containerId);
+            return new Route(jdbcUrlAt("127.0.0.1", tunnel.port(), database), tunnel::close);
+        }
         InspectContainerResponse info = docker.inspectContainerCmd(containerId).exec();
-        if (published) {
+        if (access == Access.PUBLISHED_PORT) {
             Ports.Binding[] bindings =
                     info.getNetworkSettings().getPorts().getBindings().get(ExposedPort.tcp(5432));
             if (bindings == null || bindings.length == 0) {
                 throw new RestoreException("Docker did not publish the Postgres port");
             }
-            return "jdbc:postgresql://127.0.0.1:"
-                    + bindings[0].getHostPortSpec()
-                    + "/"
-                    + encode(database);
+            return new Route(
+                    jdbcUrlAt("127.0.0.1", bindings[0].getHostPortSpec(), database), () -> {});
         }
         String ip = info.getNetworkSettings().getIpAddress();
         if (ip == null || ip.isBlank()) {
@@ -667,7 +711,11 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         if (ip == null) {
             throw new RestoreException("Could not determine the container IP address");
         }
-        return "jdbc:postgresql://" + ip + ":5432/" + encode(database);
+        return new Route(jdbcUrlAt(ip, 5432, database), () -> {});
+    }
+
+    private static String jdbcUrlAt(String host, Object port, String database) {
+        return "jdbc:postgresql://" + host + ":" + port + "/" + encode(database);
     }
 
     // ---- commands
@@ -801,6 +849,64 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
     // ---- helpers
     // ------------------------------------------------------------------------------------
+
+    private String[] imageEnv(String image) {
+        var config = docker.inspectImageCmd(image).exec().getConfig();
+        return config == null || config.getEnv() == null ? new String[0] : config.getEnv();
+    }
+
+    /**
+     * The {@code initdb} arguments of a container without a network. JDBC arrives from 127.0.0.1
+     * there, which the image would otherwise trust, so whoever reaches the local end of the tunnel
+     * would get in without the password. The flag comes last: it wins over {@code -A} and {@code
+     * --auth} given by the user or the image.
+     */
+    static String tunnelInitdbArgs(String[] imageEnv, String targetArgs) {
+        String own = targetArgs;
+        Integer major = null;
+        for (String entry : imageEnv) {
+            if (entry.startsWith("PG_MAJOR=")) {
+                major = parseMajor(entry.substring("PG_MAJOR=".length()));
+            } else if (entry.startsWith("POSTGRES_INITDB_ARGS=")
+                    && (targetArgs == null || targetArgs.isBlank())) {
+                own = entry.substring("POSTGRES_INITDB_ARGS=".length());
+            }
+        }
+        // SCRAM exists since PostgreSQL 10
+        String auth = "--auth-host=" + (major != null && major < 10 ? "md5" : "scram-sha-256");
+        return own == null || own.isBlank() ? auth : own + " " + auth;
+    }
+
+    /** Fails early and readably when {@link ExecTunnel} cannot work in this image. */
+    private void requireTunnelTools(String containerId, String password, String image) {
+        boolean usable;
+        try {
+            usable =
+                    exec(
+                                            containerId,
+                                            password,
+                                            Duration.ofSeconds(30),
+                                            "bash",
+                                            "-c",
+                                            "command -v dd && id -u postgres")
+                                    .exitCode()
+                            == 0;
+        } catch (RuntimeException e) {
+            log.debug("Could not look for bash and dd: {}", e.getMessage());
+            usable = false;
+        }
+        // a container that has already stopped is reported by whoever waits for it
+        if (!usable
+                && Boolean.TRUE.equals(
+                        docker.inspectContainerCmd(containerId).exec().getState().getRunning())) {
+            throw new RestoreException(
+                    "The image "
+                            + image
+                            + " lacks bash, dd or the postgres user, which are needed to reach a"
+                            + " database without a network; use another image or set"
+                            + " docker.network: bridge");
+        }
+    }
 
     private static Integer parseMajor(String version) {
         return DumpHeaderReader.majorOf(version);

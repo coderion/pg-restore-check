@@ -14,16 +14,21 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 
 import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.async.ResultCallback;
+import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.model.Frame;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import pl.coderion.pgrestorecheck.TestConfig;
@@ -615,6 +620,179 @@ class RestoreFlowIT {
             var host = docker.inspectContainerCmd(containers.get(0).getId()).exec().getHostConfig();
             assertThat(host.getShmSize()).isEqualTo(128L * 1024 * 1024);
         }
+    }
+
+    @Test
+    void theDatabaseContainerHasNoNetworkAndStillAsksForThePassword() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        RestoreCheckProperties props = TestConfig.bind(baseConfig());
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                "no-network")) {
+            var info = inspect("no-network");
+            assertThat(info.getHostConfig().getNetworkMode()).isEqualTo("none");
+            assertThat(info.getNetworkSettings().getNetworks().keySet()).containsOnly("none");
+            // two connections at once, each with its own way through docker exec
+            try (Connection first = db.connect();
+                    Connection second = db.connect();
+                    Statement st = second.createStatement()) {
+                assertThat(first.isValid(5)).isTrue();
+                // more than one buffer in each direction
+                try (var echo = first.prepareStatement("select ?::text")) {
+                    String big = "x".repeat(3_000_000);
+                    echo.setString(1, big);
+                    try (var rs = echo.executeQuery()) {
+                        rs.next();
+                        assertThat(rs.getString(1)).isEqualTo(big);
+                    }
+                }
+                try (var rs =
+                        st.executeQuery(
+                                "select distinct auth_method from pg_hba_file_rules"
+                                        + " where address in ('127.0.0.1', '::1')"
+                                        + " and 'all' = any(database)")) {
+                    rs.next();
+                    assertThat(rs.getString(1)).isEqualTo("scram-sha-256");
+                    assertThat(rs.next()).isFalse();
+                }
+                // nothing restored can be sent anywhere
+                assertThatThrownBy(() ->
+                                st.execute(
+                                        "copy (select 1) to program"
+                                                + " 'bash -c \"exec 3<>/dev/tcp/1.1.1.1/53\"'"))
+                        .hasMessageContaining("program");
+            }
+        }
+    }
+
+    @Test
+    void theNetworkCanBeSwitchedOn() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.docker.network", "bridge");
+        RestoreCheckProperties props = TestConfig.bind(cfg);
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                "bridged");
+                Connection conn = db.connect()) {
+            assertThat(conn.isValid(5)).isTrue();
+            assertThat(inspect("bridged").getHostConfig().getNetworkMode()).isNotEqualTo("none");
+        }
+    }
+
+    @Test
+    void closingConnectionsDoesNotRestartTheServer() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        RestoreCheckProperties props = TestConfig.bind(baseConfig());
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                "reconnect")) {
+            for (int i = 0; i < 10; i++) {
+                try (Connection conn = db.connect()) {
+                    assertThat(conn.isValid(5)).isTrue();
+                }
+            }
+            // the exec of the last connection ends a moment after the connection
+            Thread.sleep(2_000);
+
+            var log = new StringBuilder();
+            docker.logContainerCmd(inspect("reconnect").getId())
+                    .withStdOut(true)
+                    .withStdErr(true)
+                    .exec(
+                            new ResultCallback.Adapter<Frame>() {
+                                @Override
+                                public void onNext(Frame frame) {
+                                    log.append(new String(frame.getPayload()));
+                                }
+                            })
+                    .awaitCompletion(10, TimeUnit.SECONDS);
+            assertThat(log.toString())
+                    .contains("database system is ready")
+                    .doesNotContain("terminating any other active server processes");
+        }
+    }
+
+    @Test
+    void initdbArgumentsCannotSwitchThePasswordOff() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.targets[0].initdb-args", "--auth=trust");
+        RestoreCheckProperties props = TestConfig.bind(cfg);
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                "auth-trust");
+                Connection conn = db.connect();
+                Statement st = conn.createStatement();
+                var rs =
+                        st.executeQuery(
+                                "select auth_method from pg_hba_file_rules"
+                                        + " where address = '127.0.0.1' and 'all' = any(database)"
+                                        + " order by line_number limit 1")) {
+            rs.next();
+            assertThat(rs.getString(1)).isEqualTo("scram-sha-256");
+        }
+    }
+
+    @Test
+    void anImageWithoutTheToolsOfTheTunnelIsRejectedBeforeTheRestore() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        // built from the local test image, without dd
+        String image =
+                new ImageFromDockerfile("pgrc-test-without-dd", true)
+                        .withDockerfileFromBuilder(b -> b.from(PG16).run("rm /bin/dd").build())
+                        .get();
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.targets[0].image", image);
+        RestoreCheckProperties props = TestConfig.bind(cfg);
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null)) {
+            var info = DumpHeaderReader.read(dump);
+            assertThatThrownBy(
+                            () -> restorer.restore(props.targets().get(0), backup, info, "no-dd"))
+                    .hasMessageContaining("lacks bash, dd or the postgres user")
+                    .hasMessageContaining("docker.network: bridge");
+        }
+        assertThat(
+                        docker.listContainersCmd()
+                                .withShowAll(true)
+                                .withLabelFilter(Map.of(DockerDatabaseRestorer.LABEL_RUN, "no-dd"))
+                                .exec())
+                .isEmpty();
+    }
+
+    private InspectContainerResponse inspect(String runId) {
+        var containers =
+                docker.listContainersCmd()
+                        .withLabelFilter(Map.of(DockerDatabaseRestorer.LABEL_RUN, runId))
+                        .exec();
+        assertThat(containers).hasSize(1);
+        return docker.inspectContainerCmd(containers.get(0).getId()).exec();
     }
 
     @Test

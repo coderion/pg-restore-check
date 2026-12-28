@@ -60,6 +60,14 @@ public record RestoreCheckProperties(
         CONTAINER_IP
     }
 
+    /** The network of the throwaway database container. */
+    public enum Network {
+        /** No network at all; the database is reached through {@code docker exec}. */
+        NONE,
+        /** Docker's default network; the database is reached as {@link ConnectMode} says. */
+        BRIDGE
+    }
+
     /** How the backup gets into the throwaway container. */
     public enum BackupTransfer {
         /** Copied through the Docker API; the daemon does not need to see the tool's paths. */
@@ -318,5 +326,6 @@ public record RestoreCheckProperties(
             @DefaultValue("15m") Duration pullTimeout,
             Path workDir,
             @DefaultValue("5m") Duration checkTimeout,
-            @DefaultValue("COPY") BackupTransfer backupTransfer) {}
+            @DefaultValue("COPY") BackupTransfer backupTransfer,
+            @DefaultValue("NONE") Network network) {}
 }
