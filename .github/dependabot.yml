@@ -29,3 +29,25 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # the base images of the Dockerfile
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "build(deps)"
+    ignore:
+      # the Java version is chosen together with pom.xml
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+
+  # age and its Go modules, built into the image
+  - package-ecosystem: gomod
+    directory: /docker/age
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "build(deps)"
