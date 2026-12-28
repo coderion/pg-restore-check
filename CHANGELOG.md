@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/coderion/pg-restore-check/compare/v1.5.0...v1.6.0) (2026-12-28)
+
+
+### Features
+
+* notifications by Slack, e-mail and generic webhook ([6b1f4de](https://github.com/coderion/pg-restore-check/commit/6b1f4dec887daadd37e5f6805a323d755baf63c0))
+* notifications by Slack, e-mail and generic webhook ([cd4341c](https://github.com/coderion/pg-restore-check/commit/cd4341ceb1afce34fd153b4104163b49e39d8ce4))
+
+
+### Bug Fixes
+
+* harden notification delivery, error messages and the plain http webhook ([0d11cf8](https://github.com/coderion/pg-restore-check/commit/0d11cf858aaef8b5cc2b90ae5814084f11846aa4))
+
 ## [1.5.0](https://github.com/coderion/pg-restore-check/compare/v1.4.0...v1.5.0) (2026-12-28)
 
 
