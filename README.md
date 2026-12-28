@@ -33,7 +33,7 @@ is in everything around that line, which `pg-restore-check` already does:
 * checking the data, not only the exit code: row counts and drops since the previous run, foreign keys, indexes, your
   own SQL,
 * telling you about it: exit code, HTML/JSON reports, Prometheus metrics (including the time of the last success, so
-  you can alert when checks stop running), Google Chat alerts and a web UI with the history.
+  you can alert when checks stop running), alerts by Google Chat, Slack, e-mail or webhook, and a web UI with the history.
 
 ## Quick start
 
@@ -104,7 +104,7 @@ Good to know:
 |---|---|
 | use a config file, check data (row counts, SQL, foreign keys), restore into several Postgres versions | [docs/configuration.md](docs/configuration.md) |
 | fetch the backup from a local directory, SFTP, S3/MinIO or HTTP(S), on Linux and Windows | [docs/examples.md](docs/examples.md) |
-| run it continuously on a schedule, with Prometheus metrics and Google Chat alerts | [docs/examples.md](docs/examples.md#running-continuously-scheduled-mode), [docs/reporting.md](docs/reporting.md) |
+| run it continuously on a schedule, with Prometheus metrics and alerts | [docs/examples.md](docs/examples.md#running-continuously-scheduled-mode), [docs/reporting.md](docs/reporting.md) |
 | try it without a backup of my own | [docs/examples.md](docs/examples.md#try-it-with-the-bundled-sample-dump) |
 
 ## How it works
@@ -150,7 +150,7 @@ logged. See [SECURITY.md](SECURITY.md).
 * Physical backups: WAL archives outside a local directory, pgBackRest and Barman repositories, tablespaces (a
   `pg_basebackup` tar with a local WAL directory is supported, see
   [docs/configuration.md](docs/configuration.md#physical-backups-and-point-in-time-recovery-sourcephysical)).
-* E-mail and Slack notifiers; Prometheus textfile/pushgateway output for run-once mode.
+* Prometheus textfile/pushgateway output for run-once mode.
 * Sampling-based row counts for huge tables; more built-in checks (sequence values, checksums per table).
 
 ## Compatibility

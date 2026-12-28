@@ -378,6 +378,15 @@ Custom checks: implement `Check` and register a `CheckProvider` bean.
 | Option | Default | Meaning |
 |---|---|---|
 | `google-chat-webhook-env` | none | name of the variable holding the Google Chat webhook URL |
+| `slack-webhook-env` | none | name of the variable holding the Slack webhook URL |
+| `webhook.url-env` | none | name of the variable holding the URL that receives the JSON report |
+| `webhook.authorization-env` | none | name of the variable holding the value of the `Authorization` header |
+| `webhook.allow-insecure-http` | `false` | send to a plain `http://` URL too; the report and the token are then unencrypted |
+| `email.host` | required | SMTP server |
+| `email.port` | by `security` | 587, 465 or 25 |
+| `email.security` | `starttls` | `starttls`, `tls` or `none` |
+| `email.username`, `email.password-from-env` | none | SMTP login; the second names the variable with the password |
+| `email.from`, `email.to` | required | sender and recipients |
 | `on-success` | `false` | also notify about successful runs (failures are always sent) |
 
 ## `metrics`

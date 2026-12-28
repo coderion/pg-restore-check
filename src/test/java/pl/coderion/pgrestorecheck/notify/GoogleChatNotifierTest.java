@@ -30,7 +30,7 @@ class GoogleChatNotifierTest {
         var report =
                 new RunReport("run-1", now, now, 0, RunStatus.OK, List.of(), null, List.of(target));
 
-        assertThat(GoogleChatNotifier.format(report))
+        assertThat(RunSummary.text(report))
                 .contains("OK production")
                 .contains("warning: All restored tables are empty");
     }

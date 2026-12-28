@@ -11,6 +11,10 @@ services:
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/application-example.yml   # must be a file; copy and adapt the example
       BACKUP_TOKEN: ${BACKUP_TOKEN}
       GCHAT_WEBHOOK: ${GCHAT_WEBHOOK:-}
+      SLACK_WEBHOOK: ${SLACK_WEBHOOK:-}
+      REPORT_WEBHOOK: ${REPORT_WEBHOOK:-}
+      REPORT_WEBHOOK_AUTH: ${REPORT_WEBHOOK_AUTH:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       # Downloaded backups are kept here during a run. The same path inside and outside the container is only needed
       # with PG_RESTORE_CHECK_DOCKER_BACKUP_TRANSFER=mount.
       PG_RESTORE_CHECK_DOCKER_WORK_DIR: /var/tmp/pg-restore-check

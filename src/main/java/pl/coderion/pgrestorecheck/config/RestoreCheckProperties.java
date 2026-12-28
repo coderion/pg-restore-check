@@ -200,7 +200,52 @@ public record RestoreCheckProperties(
         }
     }
 
-    public record Notify(String googleChatWebhookEnv, @DefaultValue("false") boolean onSuccess) {}
+    public record Notify(
+            String googleChatWebhookEnv,
+            String slackWebhookEnv,
+            Webhook webhook,
+            Email email,
+            @DefaultValue("false") boolean onSuccess) {}
+
+    /**
+     * A generic HTTP endpoint. The first two values name environment variables; plain {@code
+     * http://} is refused unless allowed.
+     */
+    public record Webhook(
+            String urlEnv,
+            String authorizationEnv,
+            @DefaultValue("false") boolean allowInsecureHttp) {}
+
+    /** SMTP delivery. The password is read from the variable named by {@code passwordFromEnv}. */
+    public record Email(
+            String host,
+            Integer port,
+            @DefaultValue("STARTTLS") MailSecurity security,
+            String username,
+            String passwordFromEnv,
+            String from,
+            List<String> to) {
+        public Email {
+            to = to == null ? List.of() : List.copyOf(to);
+        }
+    }
+
+    /** How the SMTP connection is protected. */
+    public enum MailSecurity {
+        STARTTLS(587),
+        TLS(465),
+        NONE(25);
+
+        private final int defaultPort;
+
+        MailSecurity(int defaultPort) {
+            this.defaultPort = defaultPort;
+        }
+
+        public int defaultPort() {
+            return defaultPort;
+        }
+    }
 
     /**
      * Optional Prometheus metrics. {@code tableRows} lists the tables ({@code schema.table}, a bare

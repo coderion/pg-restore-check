@@ -90,4 +90,14 @@ pg-restore-check:
 
   notify:
     google-chat-webhook-env: GCHAT_WEBHOOK
+    # slack-webhook-env: SLACK_WEBHOOK
+    # webhook:
+    #   url-env: REPORT_WEBHOOK
+    #   authorization-env: REPORT_WEBHOOK_AUTH
+    # email:
+    #   host: smtp.example.com
+    #   username: backup-check@example.com
+    #   password-from-env: SMTP_PASSWORD
+    #   from: backup-check@example.com
+    #   to: [ops@example.com]
     on-success: false
