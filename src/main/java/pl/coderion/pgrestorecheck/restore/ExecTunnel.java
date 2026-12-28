@@ -28,7 +28,9 @@ final class ExecTunnel implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(ExecTunnel.class);
 
     // bash opens the connection itself, so the image needs no extra program such as socat. dd, not
-    // cat: the cat of BusyBox (Alpine images) passes nothing on when it reads from a socket
+    // cat: the cat of BusyBox (Alpine images) passes nothing on when it reads from a socket.
+    // The script waits for the dd it kills: an orphan goes to PID 1 of the container, which is the
+    // postmaster, and it takes the death of an unknown child for a crash and restarts the server
     private static final String PIPE =
             """
             exec 3<>/dev/tcp/127.0.0.1/5432 || exit 1
@@ -36,6 +38,7 @@ final class ExecTunnel implements AutoCloseable {
             dd bs=65536 <&3 2>/dev/null
             status=$?
             kill $! 2>/dev/null
+            wait $! 2>/dev/null
             exit $status
             """;
 

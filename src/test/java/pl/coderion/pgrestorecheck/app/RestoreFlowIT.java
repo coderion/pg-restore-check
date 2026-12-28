@@ -14,11 +14,14 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 
 import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.model.Frame;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -686,6 +689,45 @@ class RestoreFlowIT {
                 Connection conn = db.connect()) {
             assertThat(conn.isValid(5)).isTrue();
             assertThat(inspect("bridged").getHostConfig().getNetworkMode()).isNotEqualTo("none");
+        }
+    }
+
+    @Test
+    void closingConnectionsDoesNotRestartTheServer() throws Exception {
+        Path dump = dump16("db-latest.dump");
+        RestoreCheckProperties props = TestConfig.bind(baseConfig());
+        var restorer = new DockerDatabaseRestorer(docker, props);
+
+        try (var backup = new BackupHandle(dump, null, null);
+                var db =
+                        restorer.restore(
+                                props.targets().get(0),
+                                backup,
+                                DumpHeaderReader.read(dump),
+                                "reconnect")) {
+            for (int i = 0; i < 10; i++) {
+                try (Connection conn = db.connect()) {
+                    assertThat(conn.isValid(5)).isTrue();
+                }
+            }
+            // the exec of the last connection ends a moment after the connection
+            Thread.sleep(2_000);
+
+            var log = new StringBuilder();
+            docker.logContainerCmd(inspect("reconnect").getId())
+                    .withStdOut(true)
+                    .withStdErr(true)
+                    .exec(
+                            new ResultCallback.Adapter<Frame>() {
+                                @Override
+                                public void onNext(Frame frame) {
+                                    log.append(new String(frame.getPayload()));
+                                }
+                            })
+                    .awaitCompletion(10, TimeUnit.SECONDS);
+            assertThat(log.toString())
+                    .contains("database system is ready")
+                    .doesNotContain("terminating any other active server processes");
         }
     }
 
