@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.0](https://github.com/coderion/pg-restore-check/compare/v1.7.0...v1.8.0) (2026-12-28)
+
+
+### Features
+
+* run the database container without a network ([e855ed0](https://github.com/coderion/pg-restore-check/commit/e855ed01d3025fac7e633e73d2154dfadedf48a6))
+* run the database container without a network ([3c18cce](https://github.com/coderion/pg-restore-check/commit/3c18cce4c0febad94abc866709395d0c1ba25736))
+
+
+### Bug Fixes
+
+* address review findings of the no-network database container ([3e330b7](https://github.com/coderion/pg-restore-check/commit/3e330b7b98a39d93a3600d3719df63724632a92d))
+* keep the server running when a tunnel connection ends ([c1cd6fa](https://github.com/coderion/pg-restore-check/commit/c1cd6fa038e5620f2dc4da8b88f274730fdf56d0))
+
 ## [1.7.0](https://github.com/coderion/pg-restore-check/compare/v1.6.0...v1.7.0) (2026-12-28)
 
 
