@@ -407,7 +407,7 @@ Usually not needed.
 | Option | Default | Meaning |
 |---|---|---|
 | `host` | `DOCKER_HOST` | Docker daemon address |
-| `network` | `none` | network of the database container: `none` (reached through `docker exec`; the image needs `bash` and `dd`) or `bridge` (Docker's default network) |
+| `network` | `none` | network of the database container: `none` (reached through `docker exec`; the image needs `bash`, `dd` and a `postgres` user, as the official images have) or `bridge` (Docker's default network) |
 | `connect-mode` | `auto` | used with `network: bridge` only: `published-port`, `container-ip`, or `auto` (published port on a host, container IP when the tool itself runs in Docker) |
 | `backup-transfer` | `copy` | how the backup gets into the throwaway container: `copy` (through the Docker API, limited by the target's `restore-timeout`) or `mount` (read-only bind mount) |
 | `work-dir` | system temp dir | where downloaded, decrypted and unpacked backups are stored |

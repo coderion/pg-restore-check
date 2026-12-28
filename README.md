@@ -116,7 +116,7 @@ Good to know:
    (local files are used in place and never modified).
 2. **Verify** SHA-256 (if configured) and age.
 3. Read the dump header to detect the format and the **version of the server that produced it**.
-4. For every target: start `postgres:<tag>` **without any network** and with a random password, copy the backup into it (or bind-mount it read-only), run
+4. For every target: start `postgres:<tag>` **without any network** (by default) and with a random password, copy the backup into it (or bind-mount it read-only), run
    `pg_restore` (or `psql` for plain SQL) **inside the container**, so client and server versions always match, and
    measure the time.
 5. Run the **checks** over JDBC, which reaches the database through `docker exec`. If a restore or a check needs the

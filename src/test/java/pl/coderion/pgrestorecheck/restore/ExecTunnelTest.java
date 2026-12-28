@@ -1,7 +1,11 @@
 package pl.coderion.pgrestorecheck.restore;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import com.github.dockerjava.api.DockerClient;
 import org.junit.jupiter.api.Test;
@@ -23,6 +27,47 @@ class ExecTunnelTest {
             client.setSoTimeout(5_000);
 
             assertThat(client.getInputStream().read()).isEqualTo(-1);
+        }
+    }
+
+    @Test
+    void theInputEndsQuietlyOnceTheSocketIsClosed() throws Exception {
+        try (var server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+                var client = new Socket("127.0.0.1", server.getLocalPort());
+                var accepted = server.accept()) {
+            client.getOutputStream().write('a');
+            var in = ExecTunnel.endingWhenClosed(accepted);
+            assertThat(in.read()).isEqualTo('a');
+
+            accepted.close();
+
+            assertThat(in.read()).isEqualTo(-1);
+            assertThat(in.read(new byte[8])).isEqualTo(-1);
+        }
+    }
+
+    @Test
+    void closingEndsAConnectionThatIsStillOpening() throws Exception {
+        DockerClient docker = mock(DockerClient.class);
+        var reached = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(docker.execCreateCmd("id"))
+                .thenAnswer(call -> {
+                    reached.countDown();
+                    release.await();
+                    throw new IllegalStateException("container removed");
+                });
+        var tunnel = ExecTunnel.open(docker, "id");
+
+        try (var client = new Socket("127.0.0.1", tunnel.port())) {
+            client.setSoTimeout(5_000);
+            assertThat(reached.await(5, TimeUnit.SECONDS)).isTrue();
+
+            tunnel.close();
+
+            assertThat(client.getInputStream().read()).isEqualTo(-1);
+        } finally {
+            release.countDown();
         }
     }
 
