@@ -122,7 +122,7 @@ Common to all types:
 
 | Option | Meaning |
 |---|---|
-| `type` | `local`, `sftp`, `s3` or `http` |
+| `type` | `local`, `sftp`, `s3` or `http`; may be left out for local files, required when any option of a remote source is set |
 | `max-age` | fail when the backup is older than this (`26h`); no limit when unset |
 | `checksum` | expected SHA-256 given directly |
 | `checksum-suffix` | sidecar file next to the backup, e.g. `.sha256` (`local`, `sftp`, `s3`) |
@@ -137,7 +137,7 @@ The newest file in a directory. The file is used in place, read-only, and never 
 
 | Option | Default | Meaning |
 |---|---|---|
-| `path` | required | directory containing the backups (a network share works too) |
+| `path` | `/backups` without `type`, else required | directory containing the backups (a network share works too) |
 | `pattern` | `*` | file name filter: a glob (`*.dump`, `db-*.backup`), or `regex:<expression>` |
 
 ### `sftp`
