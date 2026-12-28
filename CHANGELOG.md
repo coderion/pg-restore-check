@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.0](https://github.com/coderion/pg-restore-check/compare/v1.4.0...v1.5.0) (2026-12-28)
+
+
+### Features
+
+* copy the backup into the restore container instead of bind-mounting it ([fb5f227](https://github.com/coderion/pg-restore-check/commit/fb5f2273399a76b594ee208899ac385b5b1afade))
+* copy the backup into the restore container instead of bind-mounting it ([07d8820](https://github.com/coderion/pg-restore-check/commit/07d8820a74479600501d3348db7025f20b50c51b))
+
+
+### Bug Fixes
+
+* fail on incomplete backup copies, bound the copy time and copy only the needed WAL ([4823a12](https://github.com/coderion/pg-restore-check/commit/4823a125e0acd7c8827d9e3b3f3a41e4291fc479))
+
+
+### Documentation
+
+* simplify the Quick Start ([db9bb86](https://github.com/coderion/pg-restore-check/commit/db9bb86c1d3ea5b1c5b94828c1313d492c270e66))
+
 ## [1.4.0](https://github.com/coderion/pg-restore-check/compare/v1.3.0...v1.4.0) (2026-12-28)
 
 
