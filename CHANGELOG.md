@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.7.0](https://github.com/coderion/pg-restore-check/compare/v1.6.0...v1.7.0) (2026-12-28)
+
+
+### Features
+
+* default to the local source in /backups ([c093f34](https://github.com/coderion/pg-restore-check/commit/c093f348a1a7fa180a30b834f235bc72225a0512))
+* default to the local source in /backups ([b8fce06](https://github.com/coderion/pg-restore-check/commit/b8fce06d9b43bf890111c2b5c79fa9fffca76a91))
+
+
+### Bug Fixes
+
+* do not check local files when a remote source has no type ([8d94a78](https://github.com/coderion/pg-restore-check/commit/8d94a784e9d9d69c5d4c4e52fc955a6362366a9a))
+
 ## [1.6.0](https://github.com/coderion/pg-restore-check/compare/v1.5.0...v1.6.0) (2026-12-28)
 
 
