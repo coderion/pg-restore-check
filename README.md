@@ -116,7 +116,7 @@ Good to know:
    (local files are used in place and never modified).
 2. **Verify** SHA-256 (if configured) and age.
 3. Read the dump header to detect the format and the **version of the server that produced it**.
-4. For every target: start `postgres:<tag>` with a random password, bind-mount the backup read-only, run
+4. For every target: start `postgres:<tag>` with a random password, copy the backup into it (or bind-mount it read-only), run
    `pg_restore` (or `psql` for plain SQL) **inside the container**, so client and server versions always match, and
    measure the time.
 5. Run the **checks** over JDBC.
@@ -131,13 +131,14 @@ next run.
 The tool starts containers through the Docker API. Mounting `/var/run/docker.sock` gives the process (and anything
 that can exploit it) **root-equivalent control of the host**. Run it on a dedicated host or VM, never expose the
 metrics port publicly, and prefer a rootless Docker daemon or a socket proxy that only allows container
-create/start/exec/remove if you can. Secrets (passwords, tokens, keys) are passed as environment variables and never
+create/start/exec/remove and copying files if you can. Secrets (passwords, tokens, keys) are passed as environment variables and never
 logged. See [SECURITY.md](SECURITY.md).
 
 ## Known limitations
 
 * The Docker daemon must be reachable; Windows containers are not supported.
-* Downloaded backups need free disk space equal to their size (local backups are used in place).
+* Downloaded backups need free disk space equal to their size. The backup is also copied into the container, which
+  needs the same space in Docker's storage; `docker.backup-transfer: mount` avoids that copy.
 * A gzip-compressed dump (for example `shop.sql.gz`) is unpacked into `docker.work-dir` for the run, which needs free
   space for the unpacked file. Other compressors (zstd, bzip2, xz) and ZIP archives are not supported.
 * Row counts use exact `count(*)`, which can be slow on very large tables.

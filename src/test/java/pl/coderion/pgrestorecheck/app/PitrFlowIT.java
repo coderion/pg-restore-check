@@ -195,6 +195,16 @@ class PitrFlowIT {
     }
 
     @Test
+    void bindMountedBackupAndWalAreStillSupported() throws Exception {
+        Map<String, Object> cfg = config(3);
+        cfg.put("pg-restore-check.docker.backup-transfer", "mount");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+    }
+
+    @Test
     void recoversToTheTargetTime() throws Exception {
         Map<String, Object> cfg = config(2);
         cfg.put("pg-restore-check.source.physical.target-time", betweenRows.toString());

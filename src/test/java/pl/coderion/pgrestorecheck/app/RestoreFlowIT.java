@@ -251,6 +251,17 @@ class RestoreFlowIT {
     }
 
     @Test
+    void bindMountedBackupIsStillSupported() throws Exception {
+        dump16("db-latest.dump");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.docker.backup-transfer", "mount");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+    }
+
+    @Test
     void plainSqlDumpIsSupported() throws Exception {
         dump(source16, "db.sql", "-Fp", "--no-owner", "--no-privileges");
         Map<String, Object> cfg = baseConfig();
