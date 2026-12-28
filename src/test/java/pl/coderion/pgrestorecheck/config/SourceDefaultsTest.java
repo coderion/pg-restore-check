@@ -55,7 +55,44 @@ class SourceDefaultsTest {
                 .singleElement()
                 .asString()
                 .contains("not an existing directory")
-                .contains("source.type is local");
+                .contains("the source is local");
+    }
+
+    @Test
+    void aRemoteSourceWithoutItsTypeIsNotReplacedByLocalFiles() {
+        for (String[] option :
+                new String[][] {
+                    {"bucket", "backups"},
+                    {"url", "https://backups.example.com/db.dump"},
+                    {"host", "backup.example.com"},
+                    {"remote-dir", "/srv/backups"},
+                    {"endpoint", "https://minio.example.com"},
+                    {"auth.value-from-env", "TOKEN"}
+                }) {
+            var properties = bind(option);
+
+            assertThat(properties.source().type()).as(option[0]).isNull();
+            assertThat(ConfigValidator.findProblems(properties))
+                    .as(option[0])
+                    .singleElement()
+                    .asString()
+                    .startsWith("source.type is required");
+        }
+    }
+
+    @Test
+    void anEmptyTypeOrRemoteOptionCountsAsNotSet() {
+        var source = bind("type", "", "bucket", "", "host", "").source();
+
+        assertThat(source.type()).isEqualTo(SourceType.LOCAL);
+        assertThat(source.path()).isEqualTo(Path.of("/backups"));
+        assertThat(bind("type", "", "bucket", "backups").source().type()).isNull();
+    }
+
+    @Test
+    void anExplicitLocalSourceStillNeedsItsPath() {
+        assertThat(ConfigValidator.findProblems(bind("type", "local")))
+                .containsExactly("source.path is required for the local source");
     }
 
     @Test

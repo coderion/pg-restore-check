@@ -74,8 +74,11 @@ docker run --rm `
   coderion/pg-restore-check
 ```
 
-Without `PG_RESTORE_CHECK_SOURCE_PATTERN` the newest file in the folder is checked. These commands need version
-1.7.0 or newer; older versions also need `PG_RESTORE_CHECK_SOURCE_TYPE=local` and
+Without `PG_RESTORE_CHECK_SOURCE_PATTERN` the newest file in the folder is checked, **whatever it is**: leave it out
+only when the folder holds nothing but backups (a newer `.sha256` or notes file would be restored, and fail).
+
+These commands need version 1.7.0 or newer. Docker keeps using an image it already has, so update it with
+`docker pull coderion/pg-restore-check`. Older versions also need `PG_RESTORE_CHECK_SOURCE_TYPE=local` and
 `PG_RESTORE_CHECK_SOURCE_PATH=/backups`.
 
 **2. Read the result.**

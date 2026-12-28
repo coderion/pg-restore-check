@@ -5,6 +5,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -115,13 +117,35 @@ public record RestoreCheckProperties(
             // physical (pg_basebackup) backups; absent = the backup is a logical dump
             Physical physical) {
 
-        /** Without a type the backups are local files, by default those in {@code /backups}. */
+        /**
+         * With neither a type nor an option of a remote source, the backups are local files, by
+         * default those in {@code /backups}. A remote source with a forgotten type stays without
+         * one, which {@link ConfigValidator} rejects: checking some local file instead would report
+         * success for a backup that nobody looked at.
+         */
         public Source {
-            if (type == null) {
+            boolean remoteOptions =
+                    Stream.of(
+                                            bucket,
+                                            prefix,
+                                            region,
+                                            host,
+                                            username,
+                                            remoteDir,
+                                            privateKeyFileFromEnv,
+                                            privateKeyPassphraseFromEnv,
+                                            passwordFromEnv,
+                                            url)
+                                    .anyMatch(v -> v != null && !v.isBlank())
+                            || Stream.of(endpoint, knownHostsFile, auth).anyMatch(Objects::nonNull)
+                            || pathStyleAccess
+                            || insecureSkipHostKeyCheck
+                            || allowInsecureHttp;
+            if (type == null && !remoteOptions) {
                 type = SourceType.LOCAL;
-            }
-            if (path == null && type == SourceType.LOCAL) {
-                path = Path.of("/backups");
+                if (path == null) {
+                    path = Path.of("/backups");
+                }
             }
         }
     }

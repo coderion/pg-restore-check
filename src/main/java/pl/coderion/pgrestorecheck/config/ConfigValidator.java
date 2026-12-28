@@ -160,14 +160,22 @@ public final class ConfigValidator {
     }
 
     private static void validateSource(Source s, List<String> errors) {
+        if (s.type() == null) {
+            errors.add(
+                    "source.type is required (local | s3 | sftp | http) when options of a remote"
+                            + " source are set");
+            return;
+        }
         switch (s.type()) {
             case LOCAL -> {
-                if (!Files.isDirectory(s.path())) {
+                if (s.path() == null) {
+                    errors.add("source.path is required for the local source");
+                } else if (!Files.isDirectory(s.path())) {
                     errors.add(
                             "source.path is not an existing directory: "
                                     + s.path()
-                                    + " (source.type is local; mount your backups there or set"
-                                    + " source.type and its options)");
+                                    + " (the source is local: mount your backups there or set"
+                                    + " source.path)");
                 }
             }
             case S3 -> {

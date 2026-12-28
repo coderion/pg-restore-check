@@ -164,7 +164,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
     public DockerDatabaseRestorer(DockerClient docker, RestoreCheckProperties props) {
         this.docker = docker;
         this.cfg = props.docker();
-        this.physical = props.source() == null ? null : props.source().physical();
+        this.physical = props.source().physical();
     }
 
     @Override
