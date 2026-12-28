@@ -19,7 +19,7 @@ public record RestoreCheckProperties(
         String scheduleZone,
         @DefaultValue("./reports") Path reportDir,
         @DefaultValue("false") boolean runOnStartup,
-        Source source,
+        @DefaultValue Source source,
         List<Target> targets,
         List<CheckSpec> checks,
         @Name("notify") @DefaultValue Notify notifications,
@@ -113,7 +113,18 @@ public record RestoreCheckProperties(
             // decryption of encrypted backups (all sources); absent = backups are not encrypted
             Decryption decryption,
             // physical (pg_basebackup) backups; absent = the backup is a logical dump
-            Physical physical) {}
+            Physical physical) {
+
+        /** Without a type the backups are local files, by default those in {@code /backups}. */
+        public Source {
+            if (type == null) {
+                type = SourceType.LOCAL;
+            }
+            if (path == null && type == SourceType.LOCAL) {
+                path = Path.of("/backups");
+            }
+        }
+    }
 
     /**
      * Restores a physical base backup and replays archived WAL (point-in-time recovery). The backup
