@@ -11,7 +11,7 @@
 
     <groupId>pl.coderion</groupId>
     <artifactId>pg-restore-check</artifactId>
-    <version>1.2.2-SNAPSHOT</version>
+    <version>1.8.1-SNAPSHOT</version>
     <name>pg-restore-check</name>
     <description>Automatically restore your PostgreSQL backups in a throwaway Docker container and verify they actually work.</description>
     <url>https://github.com/coderion/pg-restore-check</url>
@@ -33,7 +33,7 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <awssdk.version>2.61.3</awssdk.version>
+        <awssdk.version>2.61.7</awssdk.version>
         <docker-java.version>3.7.1</docker-java.version>
         <wiremock.version>3.13.3</wiremock.version>
         <sshd.version>2.21.0</sshd.version>
@@ -91,6 +91,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>

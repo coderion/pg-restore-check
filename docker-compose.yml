@@ -11,8 +11,12 @@ services:
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/application-example.yml   # must be a file; copy and adapt the example
       BACKUP_TOKEN: ${BACKUP_TOKEN}
       GCHAT_WEBHOOK: ${GCHAT_WEBHOOK:-}
-      # Temporary files are bind-mounted into the Postgres containers by the *host's* Docker daemon, so this directory
-      # must have the same path inside and outside this container.
+      SLACK_WEBHOOK: ${SLACK_WEBHOOK:-}
+      REPORT_WEBHOOK: ${REPORT_WEBHOOK:-}
+      REPORT_WEBHOOK_AUTH: ${REPORT_WEBHOOK_AUTH:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Downloaded backups are kept here during a run. The same path inside and outside the container is only needed
+      # with PG_RESTORE_CHECK_DOCKER_BACKUP_TRANSFER=mount.
       PG_RESTORE_CHECK_DOCKER_WORK_DIR: /var/tmp/pg-restore-check
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

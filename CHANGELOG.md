@@ -1,5 +1,83 @@
 # Changelog
 
+## [1.8.0](https://github.com/coderion/pg-restore-check/compare/v1.7.0...v1.8.0) (2026-12-28)
+
+
+### Features
+
+* run the database container without a network ([e855ed0](https://github.com/coderion/pg-restore-check/commit/e855ed01d3025fac7e633e73d2154dfadedf48a6))
+* run the database container without a network ([3c18cce](https://github.com/coderion/pg-restore-check/commit/3c18cce4c0febad94abc866709395d0c1ba25736))
+
+
+### Bug Fixes
+
+* address review findings of the no-network database container ([3e330b7](https://github.com/coderion/pg-restore-check/commit/3e330b7b98a39d93a3600d3719df63724632a92d))
+* keep the server running when a tunnel connection ends ([c1cd6fa](https://github.com/coderion/pg-restore-check/commit/c1cd6fa038e5620f2dc4da8b88f274730fdf56d0))
+
+## [1.7.0](https://github.com/coderion/pg-restore-check/compare/v1.6.0...v1.7.0) (2026-12-28)
+
+
+### Features
+
+* default to the local source in /backups ([c093f34](https://github.com/coderion/pg-restore-check/commit/c093f348a1a7fa180a30b834f235bc72225a0512))
+* default to the local source in /backups ([b8fce06](https://github.com/coderion/pg-restore-check/commit/b8fce06d9b43bf890111c2b5c79fa9fffca76a91))
+
+
+### Bug Fixes
+
+* do not check local files when a remote source has no type ([8d94a78](https://github.com/coderion/pg-restore-check/commit/8d94a784e9d9d69c5d4c4e52fc955a6362366a9a))
+
+## [1.6.0](https://github.com/coderion/pg-restore-check/compare/v1.5.0...v1.6.0) (2026-12-28)
+
+
+### Features
+
+* notifications by Slack, e-mail and generic webhook ([6b1f4de](https://github.com/coderion/pg-restore-check/commit/6b1f4dec887daadd37e5f6805a323d755baf63c0))
+* notifications by Slack, e-mail and generic webhook ([cd4341c](https://github.com/coderion/pg-restore-check/commit/cd4341ceb1afce34fd153b4104163b49e39d8ce4))
+
+
+### Bug Fixes
+
+* harden notification delivery, error messages and the plain http webhook ([0d11cf8](https://github.com/coderion/pg-restore-check/commit/0d11cf858aaef8b5cc2b90ae5814084f11846aa4))
+
+## [1.5.0](https://github.com/coderion/pg-restore-check/compare/v1.4.0...v1.5.0) (2026-12-28)
+
+
+### Features
+
+* copy the backup into the restore container instead of bind-mounting it ([fb5f227](https://github.com/coderion/pg-restore-check/commit/fb5f2273399a76b594ee208899ac385b5b1afade))
+* copy the backup into the restore container instead of bind-mounting it ([07d8820](https://github.com/coderion/pg-restore-check/commit/07d8820a74479600501d3348db7025f20b50c51b))
+
+
+### Bug Fixes
+
+* fail on incomplete backup copies, bound the copy time and copy only the needed WAL ([4823a12](https://github.com/coderion/pg-restore-check/commit/4823a125e0acd7c8827d9e3b3f3a41e4291fc479))
+
+
+### Documentation
+
+* simplify the Quick Start ([db9bb86](https://github.com/coderion/pg-restore-check/commit/db9bb86c1d3ea5b1c5b94828c1313d492c270e66))
+
+## [1.4.0](https://github.com/coderion/pg-restore-check/compare/v1.3.0...v1.4.0) (2026-12-28)
+
+
+### Features
+
+* fail on truncated plain SQL and tar dumps and on backups without tables ([a420320](https://github.com/coderion/pg-restore-check/commit/a420320f2cbce659422d823c5b458ee0760bf5cf))
+
+## [1.3.0](https://github.com/coderion/pg-restore-check/compare/v1.2.1...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* add shm-size per target, default 256MB ([b446202](https://github.com/coderion/pg-restore-check/commit/b446202806412208da95ba3d0fe90cca784677c5))
+* add shm-size per target, default 256MB ([e783d70](https://github.com/coderion/pg-restore-check/commit/e783d70de9fc360436b7928d5da07cfe7e104158))
+
+
+### Bug Fixes
+
+* reject shm-size below 1MB and document its format ([936d8f4](https://github.com/coderion/pg-restore-check/commit/936d8f4e05147617ff77af817a5d24b26eb3f392))
+
 ## [1.2.1](https://github.com/coderion/pg-restore-check/compare/v1.2.0...v1.2.1) (2026-12-23)
 
 

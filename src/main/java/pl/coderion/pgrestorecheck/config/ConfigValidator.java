@@ -7,9 +7,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import org.springframework.scheduling.support.CronExpression;
+import org.springframework.util.unit.DataSize;
 
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.MailSecurity;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
@@ -18,6 +22,8 @@ import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 public final class ConfigValidator {
 
     private static final Pattern EXTENSION = Pattern.compile("[A-Za-z0-9_\\-]+");
+
+    private static final DataSize MIN_SHM_SIZE = DataSize.ofMegabytes(1);
 
     private ConfigValidator() {}
 
@@ -37,6 +43,14 @@ public final class ConfigValidator {
             }
             if (t.jobs() < 1) {
                 errors.add("targets[" + t.name() + "].jobs must be >= 1");
+            }
+            // a number without a unit is read as bytes, and Docker replaces 0 with its own default
+            if (t.shmSize().toBytes() < MIN_SHM_SIZE.toBytes()) {
+                errors.add(
+                        "targets["
+                                + t.name()
+                                + "].shm-size must be at least 1MB; write it with a unit, for"
+                                + " example 512MB");
             }
             for (String ext : t.extensions()) {
                 if (!EXTENSION.matcher(ext).matches()) {
@@ -61,7 +75,50 @@ public final class ConfigValidator {
             errors.add("keep-reports must be >= 0 (0 keeps every report)");
         }
         validateWeb(p, errors);
+        validateNotify(p, errors);
         return errors;
+    }
+
+    private static void validateNotify(RestoreCheckProperties p, List<String> errors) {
+        var webhook = p.notifications().webhook();
+        if (webhook != null && isBlank(webhook.urlEnv())) {
+            errors.add("notify.webhook.url-env is required when notify.webhook is set");
+        }
+        var email = p.notifications().email();
+        if (email == null) {
+            return;
+        }
+        if (isBlank(email.host()) || isBlank(email.from()) || email.to().isEmpty()) {
+            errors.add("notify.email needs host, from and at least one address in to");
+        }
+        if (!isBlank(email.from()) && !isMailAddress(email.from())) {
+            errors.add("notify.email.from: not an e-mail address: " + email.from());
+        }
+        for (String to : email.to()) {
+            if (!isMailAddress(to)) {
+                errors.add("notify.email.to: not an e-mail address: " + to);
+            }
+        }
+        if (isBlank(email.username()) != isBlank(email.passwordFromEnv())) {
+            errors.add("notify.email.username and password-from-env must be set together");
+        }
+        if (email.security() == MailSecurity.NONE && !isBlank(email.username())) {
+            errors.add("notify.email: security none would send the password unencrypted");
+        }
+    }
+
+    private static boolean isMailAddress(String value) {
+        try {
+            var address = new InternetAddress(value, true);
+            address.validate();
+            return true;
+        } catch (AddressException e) {
+            return false;
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static void validateWeb(RestoreCheckProperties p, List<String> errors) {
@@ -103,8 +160,10 @@ public final class ConfigValidator {
     }
 
     private static void validateSource(Source s, List<String> errors) {
-        if (s == null || s.type() == null) {
-            errors.add("source.type is required (local | s3 | http)");
+        if (s.type() == null) {
+            errors.add(
+                    "source.type is required (local | s3 | sftp | http) when options of a remote"
+                            + " source are set");
             return;
         }
         switch (s.type()) {
@@ -112,7 +171,11 @@ public final class ConfigValidator {
                 if (s.path() == null) {
                     errors.add("source.path is required for the local source");
                 } else if (!Files.isDirectory(s.path())) {
-                    errors.add("source.path is not an existing directory: " + s.path());
+                    errors.add(
+                            "source.path is not an existing directory: "
+                                    + s.path()
+                                    + " (the source is local: mount your backups there or set"
+                                    + " source.path)");
                 }
             }
             case S3 -> {

@@ -31,6 +31,8 @@ public class NotificationDispatcher {
         for (Notifier n : notifiers) {
             try {
                 n.notify(report);
+            } catch (NotificationException e) {
+                log.error("Notifier '{}' failed: {}", n.name(), e.getMessage());
             } catch (Exception e) {
                 log.error("Notifier '{}' failed: {}", n.name(), e.getClass().getSimpleName());
             }

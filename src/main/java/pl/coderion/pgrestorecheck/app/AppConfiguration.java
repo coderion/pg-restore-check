@@ -16,9 +16,12 @@ import pl.coderion.pgrestorecheck.check.FileHistoryStore;
 import pl.coderion.pgrestorecheck.check.HistoryStore;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import pl.coderion.pgrestorecheck.metrics.RestoreCheckMetrics;
+import pl.coderion.pgrestorecheck.notify.EmailNotifier;
 import pl.coderion.pgrestorecheck.notify.GoogleChatNotifier;
 import pl.coderion.pgrestorecheck.notify.NotificationDispatcher;
 import pl.coderion.pgrestorecheck.notify.Notifier;
+import pl.coderion.pgrestorecheck.notify.SlackNotifier;
+import pl.coderion.pgrestorecheck.notify.WebhookNotifier;
 import pl.coderion.pgrestorecheck.report.ReportStore;
 import pl.coderion.pgrestorecheck.report.ReportWriter;
 import pl.coderion.pgrestorecheck.restore.DatabaseRestorer;
@@ -87,6 +90,26 @@ public class AppConfiguration {
     @ConditionalOnProperty(prefix = "pg-restore-check.notify", name = "google-chat-webhook-env")
     Notifier googleChatNotifier(RestoreCheckProperties props) {
         return new GoogleChatNotifier(props.notifications().googleChatWebhookEnv());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "pg-restore-check.notify", name = "slack-webhook-env")
+    Notifier slackNotifier(RestoreCheckProperties props) {
+        return new SlackNotifier(props.notifications().slackWebhookEnv());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "pg-restore-check.notify.webhook", name = "url-env")
+    Notifier webhookNotifier(RestoreCheckProperties props) {
+        var webhook = props.notifications().webhook();
+        return new WebhookNotifier(
+                webhook.urlEnv(), webhook.authorizationEnv(), webhook.allowInsecureHttp());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "pg-restore-check.notify.email", name = "host")
+    Notifier emailNotifier(RestoreCheckProperties props) {
+        return new EmailNotifier(props.notifications().email());
     }
 
     @Bean

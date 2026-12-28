@@ -5,6 +5,7 @@ pg-restore-check:
   # schedule-zone: Europe/Warsaw
   report-dir: ./reports
   # keep-reports: 100            # keep the 100 newest reports and delete older ones (0 = keep all)
+  # allow-empty: true            # accept a backup without tables; by default it fails
   # run-on-startup: true
 
   # web:                         # history of runs in the browser at /ui (scheduled mode only)
@@ -69,6 +70,7 @@ pg-restore-check:
       # server-args: ["-c", "shared_buffers=512MB"]
       # startup-timeout: 2m
       # restore-timeout: 2h
+      # shm-size: 1GB          # /dev/shm of the container, default 256MB
       # jobs: 4
     - name: upgrade-candidate
       image: postgres:17
@@ -88,4 +90,14 @@ pg-restore-check:
 
   notify:
     google-chat-webhook-env: GCHAT_WEBHOOK
+    # slack-webhook-env: SLACK_WEBHOOK
+    # webhook:
+    #   url-env: REPORT_WEBHOOK
+    #   authorization-env: REPORT_WEBHOOK_AUTH
+    # email:
+    #   host: smtp.example.com
+    #   username: backup-check@example.com
+    #   password-from-env: SMTP_PASSWORD
+    #   from: backup-check@example.com
+    #   to: [ops@example.com]
     on-success: false

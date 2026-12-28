@@ -1,5 +1,7 @@
 package pl.coderion.pgrestorecheck.restore;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -38,12 +40,26 @@ public final class RestoredDatabase implements AutoCloseable {
     }
 
     public Connection connect() throws SQLException {
+        return connect(jdbcUrl);
+    }
+
+    /** Connects to another database of the same server. */
+    public Connection connectTo(String database) throws SQLException {
+        String server = jdbcUrl.substring(0, jdbcUrl.lastIndexOf('/') + 1);
+        return connect(server + encode(database));
+    }
+
+    private static String encode(String database) {
+        return URLEncoder.encode(database, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private Connection connect(String url) throws SQLException {
         Properties props = new Properties();
         props.setProperty("user", user);
         props.setProperty("password", password);
         props.setProperty("connectTimeout", "15");
         props.setProperty("ApplicationName", "pg-restore-check");
-        return DriverManager.getConnection(jdbcUrl, props);
+        return DriverManager.getConnection(url, props);
     }
 
     public long startupMillis() {

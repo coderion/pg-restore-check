@@ -30,21 +30,25 @@ to `reports/` (open `reports/latest.html`). The options of the config files are 
 
 ## Docker on Windows and Linux
 
-The tool runs in a container but starts the Postgres container through the **host's** Docker daemon, and that daemon
-bind-mounts the backup into the Postgres container. Therefore every host path the tool uses must have the **same name
-inside the tool's container**.
+The tool runs in a container but starts the Postgres container through the **host's** Docker daemon. By default it
+copies the backup into that container, so mount your backups wherever you like, for example `-v /var/backups:/backups:ro`.
+The copy takes as much space in Docker's storage as the backup (on top of the restored database).
+
+For large backups you can avoid the copy with `PG_RESTORE_CHECK_DOCKER_BACKUP_TRANSFER=mount`. The host's daemon then
+bind-mounts the files, so every path the tool uses must have the **same name inside the tool's container**. The examples
+below are written this way and work with both settings.
 
 * **Linux and WSL**: mount a folder at its own path: `-v /var/backups/postgres:/var/backups/postgres:ro`.
 * **Windows** (Docker Desktop, Linux containers): Docker Desktop understands `/c/Users/...` as `C:\Users\...`, so mount
   each Windows folder at its `/c/...` path: `-v "C:/Backups/pg:/c/Backups/pg:ro"`. The Windows examples below compute
   that path for you with `$posix`.
 
-`docker.work-dir` (set with `PG_RESTORE_CHECK_DOCKER_WORK_DIR`) is a scratch folder for downloaded backups. It is
-needed by `sftp`, `s3` and `http` and must follow the same rule.
+`docker.work-dir` (set with `PG_RESTORE_CHECK_DOCKER_WORK_DIR`) is a scratch folder for downloaded, decrypted and
+unpacked backups. With `mount` it must follow the same rule.
 
 > **Security warning.** Mounting `/var/run/docker.sock` gives the tool, and anything that can exploit it,
 > root-equivalent control of the host. Run it on a dedicated host or VM, never expose the metrics port publicly, and
-> prefer a rootless Docker daemon or a socket proxy that allows only container create/start/exec/remove.
+> prefer a rootless Docker daemon or a socket proxy that allows only container create/start/exec/remove and copying files into a container.
 
 ## 1. Local directory
 
@@ -346,8 +350,8 @@ pg-restore-check:
     - foreign-keys: true
 ```
 
-The decrypted copy is written to the work directory for the duration of the run, so mount one at the same path inside
-and outside the container (see [Docker on Windows and Linux](#docker-on-windows-and-linux)).
+The decrypted copy is written to the work directory for the duration of the run (with `mount`, see
+[Docker on Windows and Linux](#docker-on-windows-and-linux)).
 
 **Linux / WSL**
 
@@ -417,7 +421,7 @@ Paths are then ordinary host paths (no mapping needed). Add `--pg-restore-check.
 
 [`examples/sample-backup/`](../examples/sample-backup) contains a small fictional dump (`sample.dump`, custom format,
 Postgres 16, 1200 patients, 3000 visits) with its SHA-256 sidecar and `application-sample.yml` to restore it into
-Postgres 16 and 17. `generate.sh` rebuilds the dump from `seed.sql`. Expected result: both targets restore, 7 checks
+Postgres 16 and 17. `generate.sh` rebuilds the dump from `seed.sql`. Expected result: both targets restore, 8 checks
 pass for each, exit code 0, `reports/latest.json` has status `OK`.
 
 **Linux / WSL**, from the repository root:

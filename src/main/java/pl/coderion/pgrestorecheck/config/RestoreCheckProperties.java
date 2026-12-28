@@ -5,6 +5,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -19,14 +21,15 @@ public record RestoreCheckProperties(
         String scheduleZone,
         @DefaultValue("./reports") Path reportDir,
         @DefaultValue("false") boolean runOnStartup,
-        Source source,
+        @DefaultValue Source source,
         List<Target> targets,
         List<CheckSpec> checks,
         @Name("notify") @DefaultValue Notify notifications,
         @DefaultValue Metrics metrics,
         @DefaultValue Docker docker,
         @DefaultValue("0") int keepReports,
-        @DefaultValue Web web) {
+        @DefaultValue Web web,
+        @DefaultValue("false") boolean allowEmpty) {
 
     public RestoreCheckProperties {
         targets = targets == null ? List.of() : List.copyOf(targets);
@@ -55,6 +58,25 @@ public record RestoreCheckProperties(
         AUTO,
         PUBLISHED_PORT,
         CONTAINER_IP
+    }
+
+    /** The network of the throwaway database container. */
+    public enum Network {
+        /** No network at all; the database is reached through {@code docker exec}. */
+        NONE,
+        /** Docker's default network; the database is reached as {@link ConnectMode} says. */
+        BRIDGE
+    }
+
+    /** How the backup gets into the throwaway container. */
+    public enum BackupTransfer {
+        /** Copied through the Docker API; the daemon does not need to see the tool's paths. */
+        COPY,
+        /**
+         * Bind-mounted read-only; no extra disk space, but the path must be the same for the tool
+         * and for the Docker daemon.
+         */
+        MOUNT
     }
 
     /** Backup source. Only the fields relevant for the selected {@link SourceType} are used. */
@@ -101,7 +123,40 @@ public record RestoreCheckProperties(
             // decryption of encrypted backups (all sources); absent = backups are not encrypted
             Decryption decryption,
             // physical (pg_basebackup) backups; absent = the backup is a logical dump
-            Physical physical) {}
+            Physical physical) {
+
+        /**
+         * With neither a type nor an option of a remote source, the backups are local files, by
+         * default those in {@code /backups}. A remote source with a forgotten type stays without
+         * one, which {@link ConfigValidator} rejects: checking some local file instead would report
+         * success for a backup that nobody looked at.
+         */
+        public Source {
+            boolean remoteOptions =
+                    Stream.of(
+                                            bucket,
+                                            prefix,
+                                            region,
+                                            host,
+                                            username,
+                                            remoteDir,
+                                            privateKeyFileFromEnv,
+                                            privateKeyPassphraseFromEnv,
+                                            passwordFromEnv,
+                                            url)
+                                    .anyMatch(v -> v != null && !v.isBlank())
+                            || Stream.of(endpoint, knownHostsFile, auth).anyMatch(Objects::nonNull)
+                            || pathStyleAccess
+                            || insecureSkipHostKeyCheck
+                            || allowInsecureHttp;
+            if (type == null && !remoteOptions) {
+                type = SourceType.LOCAL;
+                if (path == null) {
+                    path = Path.of("/backups");
+                }
+            }
+        }
+    }
 
     /**
      * Restores a physical base backup and replays archived WAL (point-in-time recovery). The backup
@@ -149,7 +204,10 @@ public record RestoreCheckProperties(
             @DefaultValue("2m") Duration startupTimeout,
             @DefaultValue("2h") Duration restoreTimeout,
             @DefaultValue("1") int jobs,
-            List<String> restoreArgs) {
+            List<String> restoreArgs,
+            // size of /dev/shm in the container; Docker's own default of 64MB is too small for
+            // parallel queries on larger tables
+            @DefaultValue("256MB") DataSize shmSize) {
 
         public Target {
             extensions = extensions == null ? List.of() : List.copyOf(extensions);
@@ -185,7 +243,52 @@ public record RestoreCheckProperties(
         }
     }
 
-    public record Notify(String googleChatWebhookEnv, @DefaultValue("false") boolean onSuccess) {}
+    public record Notify(
+            String googleChatWebhookEnv,
+            String slackWebhookEnv,
+            Webhook webhook,
+            Email email,
+            @DefaultValue("false") boolean onSuccess) {}
+
+    /**
+     * A generic HTTP endpoint. The first two values name environment variables; plain {@code
+     * http://} is refused unless allowed.
+     */
+    public record Webhook(
+            String urlEnv,
+            String authorizationEnv,
+            @DefaultValue("false") boolean allowInsecureHttp) {}
+
+    /** SMTP delivery. The password is read from the variable named by {@code passwordFromEnv}. */
+    public record Email(
+            String host,
+            Integer port,
+            @DefaultValue("STARTTLS") MailSecurity security,
+            String username,
+            String passwordFromEnv,
+            String from,
+            List<String> to) {
+        public Email {
+            to = to == null ? List.of() : List.copyOf(to);
+        }
+    }
+
+    /** How the SMTP connection is protected. */
+    public enum MailSecurity {
+        STARTTLS(587),
+        TLS(465),
+        NONE(25);
+
+        private final int defaultPort;
+
+        MailSecurity(int defaultPort) {
+            this.defaultPort = defaultPort;
+        }
+
+        public int defaultPort() {
+            return defaultPort;
+        }
+    }
 
     /**
      * Optional Prometheus metrics. {@code tableRows} lists the tables ({@code schema.table}, a bare
@@ -222,5 +325,7 @@ public record RestoreCheckProperties(
             @DefaultValue("1h") Duration staleContainerAge,
             @DefaultValue("15m") Duration pullTimeout,
             Path workDir,
-            @DefaultValue("5m") Duration checkTimeout) {}
+            @DefaultValue("5m") Duration checkTimeout,
+            @DefaultValue("COPY") BackupTransfer backupTransfer,
+            @DefaultValue("NONE") Network network) {}
 }

@@ -26,6 +26,7 @@ pg-restore-check:
   schedule: "0 0 3 * * *"       # scheduled mode only: Spring cron (6 fields), here every day at 03:00
   report-dir: ./reports         # where reports are written
   # keep-reports: 100            # delete older reports; 0 (default) keeps everything
+  # allow-empty: true            # accept a backup without tables; by default it fails
 
   # --- where the backup comes from (required) ------------------------------------------
   source:
@@ -57,8 +58,8 @@ pg-restore-check:
     table-rows: [public.patients, public.visits]
 ```
 
-Without any `checks` the run still proves that the backup is fresh, intact and **restores**, and that the restored
-database accepts a connection. Checks add "and it contains what it should".
+Without any `checks` the run still proves that the backup is fresh, intact and **restores**, that the restored
+database accepts a connection and that it has tables. Checks add "and it contains what it should".
 
 Durations are written `30s`, `15m`, `26h`, `7d`; sizes `500MB`, `20GB`.
 
@@ -99,6 +100,7 @@ from that variable at run time and is never logged.
 | `run-on-startup` | `false` | `scheduled` mode: also run once right after start, so you see a result without waiting for the first cron tick (every restart then triggers a full restore) |
 | `report-dir` | `./reports` | where reports and `history.json` are written (the Docker image uses `/reports`) |
 | `keep-reports` | `0` | keep only this many of the newest reports (JSON and HTML) and delete older ones after every run; `0` keeps everything. `latest.*` and `history.json` are never deleted |
+| `allow-empty` | `false` | accept a backup that restores into a database without any tables, or with empty tables only (see [below](#checks-what-must-be-true-after-the-restore)) |
 
 ### `web`: history of runs in the browser (scheduled mode)
 
@@ -120,7 +122,7 @@ Common to all types:
 
 | Option | Meaning |
 |---|---|
-| `type` | `local`, `sftp`, `s3` or `http` |
+| `type` | `local`, `sftp`, `s3` or `http`; may be left out for local files, required when any option of a remote source is set |
 | `max-age` | fail when the backup is older than this (`26h`); no limit when unset |
 | `checksum` | expected SHA-256 given directly |
 | `checksum-suffix` | sidecar file next to the backup, e.g. `.sha256` (`local`, `sftp`, `s3`) |
@@ -135,7 +137,7 @@ The newest file in a directory. The file is used in place, read-only, and never 
 
 | Option | Default | Meaning |
 |---|---|---|
-| `path` | required | directory containing the backups (a network share works too) |
+| `path` | `/backups` without `type`, else required | directory containing the backups (a network share works too) |
 | `pattern` | `*` | file name filter: a glob (`*.dump`, `db-*.backup`), or `regex:<expression>` |
 
 ### `sftp`
@@ -223,9 +225,7 @@ never logged and never part of an error message.
   decryption. The `sha256` in the report is the one of the decrypted dump.
 * A key that does not match, or a file that is not an age file, makes the run `FAILED` with the message from age
   (for example `no identity matched any of the recipients`).
-* The decrypted copy lives in `docker.work-dir`, which therefore needs free space equal to the backup and, as for
-  `sftp`, `s3` and `http`, must have the same path inside and outside the tool's container, **also with the `local`
-  source**. Without it Docker cannot see the file and the restore fails.
+* The decrypted copy lives in `docker.work-dir`, which therefore needs free space equal to the backup.
 * Files encrypted with a passphrase (instead of a key) are not supported: they need an interactive prompt.
 
 ### Physical backups and point-in-time recovery: `source.physical`
@@ -260,8 +260,9 @@ pg_basebackup -Ft -z -X fetch -D - > base-$(date +%F).tar.gz
 | `target-time` | end of the archive | recover up to this instant; the run fails if the archive does not reach it |
 
 * The target image needs the **same major version** and architecture as the source cluster.
-* The base backup can come from any source type and can be age-encrypted. The WAL archive must be a local directory;
-  when the tool runs in a container, it needs the same path inside and outside it.
+* The base backup can come from any source type and can be age-encrypted. The WAL archive must be a local directory.
+  With `docker.backup-transfer: copy` the segments written since the base backup started are copied into the container
+  (the whole directory if the start cannot be read from the backup); `mount` copies nothing.
 * Without `target-time`, a missing segment ends the recovery early without an error. A freshness check on a table that
   is written often catches this.
 * So that the copy cannot reach production, archiving, replication, subscriptions and `shared_preload_libraries` are
@@ -284,6 +285,7 @@ targets:
     server-args: ["-c", "shared_buffers=512MB"]
     startup-timeout: 2m
     restore-timeout: 2h
+    shm-size: 1GB               # size of /dev/shm, default 256MB
     jobs: 4                     # pg_restore --jobs
     restore-args: ["--no-comments"]
   - name: upgrade-candidate
@@ -297,15 +299,21 @@ not restore on an older server).
 `pg_restore` runs inside the target container (so client and server versions always match) with
 `--no-owner --no-privileges --exit-on-error`: missing roles do not matter, any real error fails the target.
 
+`shm-size` limits `/dev/shm` in the target container, which Postgres uses for parallel queries and parallel index
+builds. Docker's own default of 64 MB is often too small for larger tables, so the tool uses 256 MB. Raise it when a
+restore or a check fails with `could not resize shared memory segment ... No space left on device`. It is a limit, not a
+reservation: only what is used counts against the memory of the host. It also applies to physical backups.
+
+Write it with a unit in capital letters, for example `512MB` or `2GB`. The short form of `docker run --shm-size`
+(`512m`, `2g`) is not accepted, a number without a unit means bytes, and values below 1 MB are rejected.
+
 Supported dump formats: `pg_dump -Fc` (custom, recommended), tar, and plain SQL (use `--no-owner` for plain dumps).
 
 Any of them may also be gzip-compressed, for example the output of `pg_dump shop | gzip > shop.sql.gz`. No setting is
 needed: gzip is recognised by the file content, not by the name (remember to let `source.pattern` match `*.gz`).
 
 * The backup is unpacked into a private directory in `docker.work-dir`, restored, and the unpacked copy is deleted.
-  The work directory therefore needs free space for the unpacked dump and, when the tool itself runs in a container,
-  the same path inside and outside it (see [examples](examples.md#docker-on-windows-and-linux)), also for a `local`
-  source.
+  The work directory therefore needs free space for the unpacked dump.
 * `source.checksum` and the reported size and SHA-256 refer to the compressed file, as stored.
 * For an encrypted backup (`shop.sql.gz.age`) the order is: decrypt, then unpack.
 * The report shows the format as, for example, `PLAIN (gzip)`. A damaged or truncated gzip file fails the run.
@@ -319,7 +327,21 @@ Physical backups (`pg_basebackup`, WAL archives) are out of scope.
 
 ## `checks`: what must be true after the restore
 
-`connectivity` always runs first. Each entry of the list may enable several checks:
+`connectivity` always runs first. Two more things are verified without any configuration:
+
+* **The dump is complete.** `psql` restores a cut off SQL file without an error, and `pg_restore` may do the same with a
+  tar archive or never finish. A dump written by `pg_dump` or `pg_dumpall` that lacks its end marker is therefore `FAILED` and not
+  restored. SQL files from other tools have no such marker and are not judged.
+* **The database is not empty.** A backup of the wrong database restores perfectly, with nothing in it. A database
+  without tables fails the check `contents`; one where all tables are empty (such as `pg_dump --schema-only`) gets a
+  warning. Tables that belong to an extension (such as `spatial_ref_sys` of PostGIS) do not count. Set
+  `allow-empty: true` at the top level if this is expected.
+
+An SQL dump that selects its own database (`pg_dump --create`, `pg_dumpall`) puts its tables there and not into the
+database that is checked. Its tables are found, counted and listed as `database.schema`, and the report has a warning,
+but the entries under `checks` cannot see them. Use a dump made without `--create` to check such a database.
+
+Each entry of the list may enable several checks:
 
 ```yaml
 checks:
@@ -356,6 +378,15 @@ Custom checks: implement `Check` and register a `CheckProvider` bean.
 | Option | Default | Meaning |
 |---|---|---|
 | `google-chat-webhook-env` | none | name of the variable holding the Google Chat webhook URL |
+| `slack-webhook-env` | none | name of the variable holding the Slack webhook URL |
+| `webhook.url-env` | none | name of the variable holding the URL that receives the JSON report |
+| `webhook.authorization-env` | none | name of the variable holding the value of the `Authorization` header |
+| `webhook.allow-insecure-http` | `false` | send to a plain `http://` URL too; the report and the token are then unencrypted |
+| `email.host` | required | SMTP server |
+| `email.port` | by `security` | 587, 465 or 25 |
+| `email.security` | `starttls` | `starttls`, `tls` or `none` |
+| `email.username`, `email.password-from-env` | none | SMTP login; the second names the variable with the password |
+| `email.from`, `email.to` | required | sender and recipients |
 | `on-success` | `false` | also notify about successful runs (failures are always sent) |
 
 ## `metrics`
@@ -376,7 +407,9 @@ Usually not needed.
 | Option | Default | Meaning |
 |---|---|---|
 | `host` | `DOCKER_HOST` | Docker daemon address |
-| `connect-mode` | `auto` | how the tool reaches the database: `published-port`, `container-ip`, or `auto` (published port on a host, container IP when the tool itself runs in Docker) |
-| `work-dir` | system temp dir | where downloaded backups are stored (must have the same path inside and outside the tool's container, see [examples](examples.md#docker-on-windows-and-linux)) |
+| `network` | `none` | network of the database container: `none` (reached through `docker exec`; the image needs `bash`, `dd` and a `postgres` user, as the official images have) or `bridge` (Docker's default network) |
+| `connect-mode` | `auto` | used with `network: bridge` only: `published-port`, `container-ip`, or `auto` (published port on a host, container IP when the tool itself runs in Docker) |
+| `backup-transfer` | `copy` | how the backup gets into the throwaway container: `copy` (through the Docker API, limited by the target's `restore-timeout`) or `mount` (read-only bind mount) |
+| `work-dir` | system temp dir | where downloaded, decrypted and unpacked backups are stored |
 | `stale-container-age` | `1h` | leftovers of a crashed run older than this are removed at the next run |
 | `pull-timeout`, `check-timeout` | `15m`, `5m` | image pull and per-check limits |
