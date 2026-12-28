@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.1](https://github.com/coderion/pg-restore-check/compare/v1.8.0...v1.8.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* pin the age build, build the image in pull requests and ship the age licences ([818d130](https://github.com/coderion/pg-restore-check/commit/818d130776f06e494052199c706a0f97abc1a54b))
+* remove known vulnerabilities from the Docker image ([418a11c](https://github.com/coderion/pg-restore-check/commit/418a11c4068c15b736506a5814336e1871f23579))
+
 ## [1.8.0](https://github.com/coderion/pg-restore-check/compare/v1.7.0...v1.8.0) (2026-12-28)
 
 
