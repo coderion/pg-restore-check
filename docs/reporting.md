@@ -3,7 +3,7 @@
 Back to the [README](../README.md) · [Configuration](configuration.md) · [Examples](examples.md)
 
 Every run produces a report. In `scheduled` mode it also updates Prometheus metrics, and failures can be sent to
-Google Chat.
+Google Chat, Slack, e-mail or any webhook.
 
 ## Reports
 
@@ -123,17 +123,46 @@ Alert ideas: `pg_restore_check_last_status == 0`, or
 
 Never expose the metrics port publicly.
 
-## Google Chat
+## Notifications
 
-`notify.google-chat-webhook-env` names the environment variable that holds the webhook URL (the URL itself never goes
-into the config file or the logs). Failures are always sent, successes only with `notify.on-success: true`.
-Warnings are part of the message, but do not cause one: a run that is `OK` with a warning counts as a success.
+Any combination of the channels below can be configured. Failures are always sent, successes only with
+`notify.on-success: true`. A run that is `OK` with a warning counts as a success. URLs, tokens and passwords are
+read from environment variables: they never go into the config file or the logs. A notification that cannot be
+delivered is logged and does not change the result of the run.
 
 ```yaml
 pg-restore-check:
   notify:
     google-chat-webhook-env: GCHAT_WEBHOOK
+    slack-webhook-env: SLACK_WEBHOOK
+    webhook:
+      url-env: REPORT_WEBHOOK
+      authorization-env: REPORT_WEBHOOK_AUTH   # optional
+    email:
+      host: smtp.example.com
+      security: starttls                       # starttls (587), tls (465) or none (25)
+      username: backup-check@example.com       # leave out for a server without login
+      password-from-env: SMTP_PASSWORD
+      from: backup-check@example.com
+      to: [ops@example.com, dba@example.com]
     on-success: false
 ```
 
-To add e-mail or Slack, implement `Notifier` and register it as a Spring bean.
+### Google Chat and Slack
+
+Both use an *incoming webhook* of the channel and get the same short message: status, backup, one line per target,
+failed checks and warnings.
+
+### Generic webhook
+
+The whole report, the same JSON as in `report-dir`, is sent with `POST` and `Content-Type: application/json`.
+`authorization-env` names a variable whose value becomes the `Authorization` header, for example `Bearer <token>`.
+Use it for your own service, or for a tool that turns JSON into tickets or pages.
+
+### E-mail
+
+The subject is `pg-restore-check: <status> (<backup file>)`, the text is the same summary as in the chats. With
+`starttls` and `tls` the certificate of the server is checked; `starttls` never falls back to plain text. `none` is
+for a relay in a trusted network and does not allow a password.
+
+To add another channel, implement `Notifier` and register it as a Spring bean.

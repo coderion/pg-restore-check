@@ -11,6 +11,7 @@ import org.springframework.scheduling.support.CronExpression;
 import org.springframework.util.unit.DataSize;
 
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.CheckSpec;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.MailSecurity;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Mode;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Source;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
@@ -72,7 +73,32 @@ public final class ConfigValidator {
             errors.add("keep-reports must be >= 0 (0 keeps every report)");
         }
         validateWeb(p, errors);
+        validateNotify(p, errors);
         return errors;
+    }
+
+    private static void validateNotify(RestoreCheckProperties p, List<String> errors) {
+        var webhook = p.notifications().webhook();
+        if (webhook != null && isBlank(webhook.urlEnv())) {
+            errors.add("notify.webhook.url-env is required when notify.webhook is set");
+        }
+        var email = p.notifications().email();
+        if (email == null) {
+            return;
+        }
+        if (isBlank(email.host()) || isBlank(email.from()) || email.to().isEmpty()) {
+            errors.add("notify.email needs host, from and at least one address in to");
+        }
+        if (isBlank(email.username()) != isBlank(email.passwordFromEnv())) {
+            errors.add("notify.email.username and password-from-env must be set together");
+        }
+        if (email.security() == MailSecurity.NONE && !isBlank(email.username())) {
+            errors.add("notify.email: security none would send the password unencrypted");
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static void validateWeb(RestoreCheckProperties p, List<String> errors) {
