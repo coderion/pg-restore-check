@@ -13,6 +13,7 @@ import org.springframework.boot.context.properties.source.ConfigurationPropertyS
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.util.unit.DataSize;
 
 import pl.coderion.pgrestorecheck.TestConfig;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.ConnectMode;
@@ -42,6 +43,7 @@ class ConfigBindingTest {
                 - name: production
                   image: postgres:16.4
                   extensions: [pgcrypto]
+                  shm-size: 1GB
                 - name: upgrade-candidate
                   image: postgres:17
               checks:
@@ -80,6 +82,8 @@ class ConfigBindingTest {
                 .containsExactly("production", "upgrade-candidate");
         assertThat(p.targets().get(0).extensions()).containsExactly("pgcrypto");
         assertThat(p.targets().get(0).startupTimeout()).isEqualTo(Duration.ofMinutes(2));
+        assertThat(p.targets().get(0).shmSize()).isEqualTo(DataSize.ofGigabytes(1));
+        assertThat(p.targets().get(1).shmSize()).isEqualTo(DataSize.ofMegabytes(256));
         assertThat(p.checks().get(0).minRows()).isEqualTo(1000);
         assertThat(p.checks().get(1).expect()).isEqualTo("> 0");
         assertThat(p.notifications().googleChatWebhookEnv()).isEqualTo("GCHAT_WEBHOOK");
@@ -134,6 +138,27 @@ class ConfigBindingTest {
                 .anyMatch(s -> s.contains("'expect' is required"))
                 .anyMatch(s -> s.contains("'table' is required"))
                 .anyMatch(s -> s.contains("cron"));
+    }
+
+    @Test
+    void rejectsSharedMemoryBelowOneMegabyte(@TempDir Path dir) {
+        for (String size : new String[] {"512", "0", "-1MB"}) {
+            Map<String, Object> m =
+                    Map.of(
+                            "pg-restore-check.source.type",
+                            "local",
+                            "pg-restore-check.source.path",
+                            dir.toString(),
+                            "pg-restore-check.targets[0].image",
+                            "postgres:16",
+                            "pg-restore-check.targets[0].shm-size",
+                            size);
+            assertThat(ConfigValidator.findProblems(TestConfig.bind(m)))
+                    .as(size)
+                    .singleElement()
+                    .asString()
+                    .contains("shm-size must be at least 1MB");
+        }
     }
 
     @Test

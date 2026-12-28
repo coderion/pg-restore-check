@@ -69,6 +69,7 @@ pg-restore-check:
       # server-args: ["-c", "shared_buffers=512MB"]
       # startup-timeout: 2m
       # restore-timeout: 2h
+      # shm-size: 1GB          # /dev/shm of the container, default 256MB
       # jobs: 4
     - name: upgrade-candidate
       image: postgres:17

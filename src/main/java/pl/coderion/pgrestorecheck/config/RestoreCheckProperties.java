@@ -149,7 +149,10 @@ public record RestoreCheckProperties(
             @DefaultValue("2m") Duration startupTimeout,
             @DefaultValue("2h") Duration restoreTimeout,
             @DefaultValue("1") int jobs,
-            List<String> restoreArgs) {
+            List<String> restoreArgs,
+            // size of /dev/shm in the container; Docker's own default of 64MB is too small for
+            // parallel queries on larger tables
+            @DefaultValue("256MB") DataSize shmSize) {
 
         public Target {
             extensions = extensions == null ? List.of() : List.copyOf(extensions);
