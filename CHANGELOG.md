@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/coderion/pg-restore-check/compare/v1.3.0...v1.4.0) (2026-12-28)
+
+
+### Features
+
+* fail on truncated plain SQL and tar dumps and on backups without tables ([a420320](https://github.com/coderion/pg-restore-check/commit/a420320f2cbce659422d823c5b458ee0760bf5cf))
+
 ## [1.3.0](https://github.com/coderion/pg-restore-check/compare/v1.2.1...v1.3.0) (2026-12-28)
 
 
