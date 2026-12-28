@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/coderion/pg-restore-check/compare/v1.2.1...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* add shm-size per target, default 256MB ([b446202](https://github.com/coderion/pg-restore-check/commit/b446202806412208da95ba3d0fe90cca784677c5))
+* add shm-size per target, default 256MB ([e783d70](https://github.com/coderion/pg-restore-check/commit/e783d70de9fc360436b7928d5da07cfe7e104158))
+
+
+### Bug Fixes
+
+* reject shm-size below 1MB and document its format ([936d8f4](https://github.com/coderion/pg-restore-check/commit/936d8f4e05147617ff77af817a5d24b26eb3f392))
+
 ## [1.2.1](https://github.com/coderion/pg-restore-check/compare/v1.2.0...v1.2.1) (2026-12-23)
 
 
