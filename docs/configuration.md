@@ -26,6 +26,7 @@ pg-restore-check:
   schedule: "0 0 3 * * *"       # scheduled mode only: Spring cron (6 fields), here every day at 03:00
   report-dir: ./reports         # where reports are written
   # keep-reports: 100            # delete older reports; 0 (default) keeps everything
+  # allow-empty: true            # accept a backup without tables; by default it fails
 
   # --- where the backup comes from (required) ------------------------------------------
   source:
@@ -57,8 +58,8 @@ pg-restore-check:
     table-rows: [public.patients, public.visits]
 ```
 
-Without any `checks` the run still proves that the backup is fresh, intact and **restores**, and that the restored
-database accepts a connection. Checks add "and it contains what it should".
+Without any `checks` the run still proves that the backup is fresh, intact and **restores**, that the restored
+database accepts a connection and that it has tables. Checks add "and it contains what it should".
 
 Durations are written `30s`, `15m`, `26h`, `7d`; sizes `500MB`, `20GB`.
 
@@ -99,6 +100,7 @@ from that variable at run time and is never logged.
 | `run-on-startup` | `false` | `scheduled` mode: also run once right after start, so you see a result without waiting for the first cron tick (every restart then triggers a full restore) |
 | `report-dir` | `./reports` | where reports and `history.json` are written (the Docker image uses `/reports`) |
 | `keep-reports` | `0` | keep only this many of the newest reports (JSON and HTML) and delete older ones after every run; `0` keeps everything. `latest.*` and `history.json` are never deleted |
+| `allow-empty` | `false` | accept a backup that restores into a database without any tables, or with empty tables only (see [below](#checks-what-must-be-true-after-the-restore)) |
 
 ### `web`: history of runs in the browser (scheduled mode)
 
@@ -328,7 +330,21 @@ Physical backups (`pg_basebackup`, WAL archives) are out of scope.
 
 ## `checks`: what must be true after the restore
 
-`connectivity` always runs first. Each entry of the list may enable several checks:
+`connectivity` always runs first. Two more things are verified without any configuration:
+
+* **The dump is complete.** `psql` restores a cut off SQL file without an error, and `pg_restore` may do the same with a
+  tar archive or never finish. A dump written by `pg_dump` or `pg_dumpall` that lacks its end marker is therefore `FAILED` and not
+  restored. SQL files from other tools have no such marker and are not judged.
+* **The database is not empty.** A backup of the wrong database restores perfectly, with nothing in it. A database
+  without tables fails the check `contents`; one where all tables are empty (such as `pg_dump --schema-only`) gets a
+  warning. Tables that belong to an extension (such as `spatial_ref_sys` of PostGIS) do not count. Set
+  `allow-empty: true` at the top level if this is expected.
+
+An SQL dump that selects its own database (`pg_dump --create`, `pg_dumpall`) puts its tables there and not into the
+database that is checked. Its tables are found, counted and listed as `database.schema`, and the report has a warning,
+but the entries under `checks` cannot see them. Use a dump made without `--create` to check such a database.
+
+Each entry of the list may enable several checks:
 
 ```yaml
 checks:

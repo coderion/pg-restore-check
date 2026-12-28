@@ -417,7 +417,7 @@ Paths are then ordinary host paths (no mapping needed). Add `--pg-restore-check.
 
 [`examples/sample-backup/`](../examples/sample-backup) contains a small fictional dump (`sample.dump`, custom format,
 Postgres 16, 1200 patients, 3000 visits) with its SHA-256 sidecar and `application-sample.yml` to restore it into
-Postgres 16 and 17. `generate.sh` rebuilds the dump from `seed.sql`. Expected result: both targets restore, 7 checks
+Postgres 16 and 17. `generate.sh` rebuilds the dump from `seed.sql`. Expected result: both targets restore, 8 checks
 pass for each, exit code 0, `reports/latest.json` has status `OK`.
 
 **Linux / WSL**, from the repository root:

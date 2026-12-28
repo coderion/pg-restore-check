@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +31,7 @@ import pl.coderion.pgrestorecheck.check.BuiltInCheckProvider;
 import pl.coderion.pgrestorecheck.check.CheckRunner;
 import pl.coderion.pgrestorecheck.check.CheckStatus;
 import pl.coderion.pgrestorecheck.check.FileHistoryStore;
+import pl.coderion.pgrestorecheck.check.TableInventory;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
 import pl.coderion.pgrestorecheck.metrics.RestoreCheckMetrics;
 import pl.coderion.pgrestorecheck.notify.NotificationDispatcher;
@@ -233,9 +235,8 @@ class RestoreFlowIT {
                 .allSatisfy(t -> {
                     assertThat(t.ok()).as(t.name() + ": " + t.checks()).isTrue();
                     assertThat(t.restoreMs()).isPositive();
-                    assertThat(passed(t))
-                            .isEqualTo(
-                                    8); // connectivity + 2 table-rows + freshness + sql + fk + idx
+                    // connectivity + contents + 2 table-rows + freshness + sql + fk + idx
+                    assertThat(passed(t)).isEqualTo(9);
                     // + constr
                     assertThat(t.warnings()).isEmpty();
                     assertThat(t.tables())
@@ -311,6 +312,142 @@ class RestoreFlowIT {
         assertThat(report.status()).isEqualTo(RunStatus.FAILED);
         assertThat(report.problems()).anyMatch(p -> p.contains("could not be unpacked"));
         assertThat(report.targets()).isEmpty();
+    }
+
+    /** psql restores a cut off file without an error, so the tool has to notice it. */
+    @Test
+    void truncatedPlainSqlDumpFailsWithoutRestoring() throws Exception {
+        Path dump = dump(source16, "db.sql", "-Fp", "--no-owner", "--no-privileges");
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) / 2);
+        }
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.sql");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("Backup is incomplete"));
+        assertThat(report.targets()).isEmpty();
+    }
+
+    @Test
+    void tarDumpIsSupportedAndATruncatedOneFails() throws Exception {
+        Path dump = dump(source16, "db.tar", "-Ft");
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.tar");
+        assertThat(run(cfg).status()).isEqualTo(RunStatus.OK);
+
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) * 9 / 10);
+        }
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("Backup is incomplete"));
+    }
+
+    private Map<String, Object> configWithoutChecks() {
+        Map<String, Object> cfg = baseConfig();
+        cfg.keySet().removeIf(k -> k.startsWith("pg-restore-check.checks"));
+        return cfg;
+    }
+
+    @Test
+    void backupWithoutTablesFailsUnlessAllowed() throws Exception {
+        dump(source16, "db-empty.dump", "-Fc", "--exclude-table=*");
+        Map<String, Object> cfg = configWithoutChecks();
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.failedChecks()).isEqualTo(1);
+        assertThat(report.targets().get(0).checks())
+                .anySatisfy(c -> assertThat(c.message()).contains("contains no tables"));
+
+        cfg.put("pg-restore-check.allow-empty", "true");
+        assertThat(run(cfg).status()).isEqualTo(RunStatus.OK);
+    }
+
+    @Test
+    void schemaOnlyBackupIsAcceptedWithAWarning() throws Exception {
+        dump(source16, "db-schema.dump", "-Fc", "--schema-only");
+
+        RunReport report = run(configWithoutChecks());
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        assertThat(report.targets().get(0).warnings()).anyMatch(w -> w.contains("are empty"));
+    }
+
+    @Test
+    void truncatedGzippedPlainSqlDumpFailsWithoutRestoring() throws Exception {
+        Path dump = dump(source16, "db.sql", "-Fp", "--no-owner", "--no-privileges");
+        try (FileChannel ch = FileChannel.open(dump, StandardOpenOption.WRITE)) {
+            ch.truncate(Files.size(dump) / 2);
+        }
+        gzip(dump); // the archive itself is intact, as after "pg_dump | gzip"
+        Map<String, Object> cfg = baseConfig();
+        cfg.put("pg-restore-check.source.pattern", "*.sql.gz");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(report.problems()).anyMatch(p -> p.contains("Backup is incomplete"));
+        assertThat(report.targets()).isEmpty();
+    }
+
+    /** {@code pg_dump --create} restores into a database of its own, not into the checked one. */
+    @Test
+    void tablesInADatabaseCreatedByTheDumpAreFound() throws Exception {
+        dump(source16, "db.sql", "-Fp", "--create", "--no-owner", "--no-privileges");
+        assertTablesAreFoundInAppdb();
+    }
+
+    @Test
+    void clusterDumpIsSupported() throws Exception {
+        var r =
+                source16.execInContainer(
+                        "pg_dumpall", "-U", source16.getUsername(), "-f", "/tmp/all.sql");
+        assertThat(r.getExitCode()).as(r.getStderr()).isZero();
+        source16.copyFileFromContainer("/tmp/all.sql", backups.resolve("all.sql").toString());
+        assertTablesAreFoundInAppdb();
+    }
+
+    private void assertTablesAreFoundInAppdb() throws Exception {
+        Map<String, Object> cfg = configWithoutChecks();
+        cfg.put("pg-restore-check.source.pattern", "*.sql");
+
+        RunReport report = run(cfg);
+
+        assertThat(report.status()).as(report.toString()).isEqualTo(RunStatus.OK);
+        var target = report.targets().get(0);
+        assertThat(target.warnings()).anyMatch(w -> w.contains("appdb"));
+        assertThat(target.tables())
+                .anySatisfy(t -> {
+                    assertThat(t.schema()).isEqualTo("appdb.public");
+                    assertThat(t.name()).isEqualTo("patients");
+                    assertThat(t.rows()).isEqualTo(1500);
+                });
+    }
+
+    @Test
+    void tablesOfExtensionsAreNotContents() throws Exception {
+        try (Connection conn =
+                        DriverManager.getConnection(
+                                source16.getJdbcUrl(),
+                                source16.getUsername(),
+                                source16.getPassword());
+                Statement st = conn.createStatement()) {
+            conn.setAutoCommit(false); // rolled back: other tests use the same database
+            st.execute("create table extension_table (id int)");
+            assertThat(TableInventory.collect(conn, Duration.ofMinutes(1)))
+                    .anyMatch(t -> t.name().equals("extension_table"));
+            st.execute("alter extension pgcrypto add table extension_table");
+            assertThat(TableInventory.collect(conn, Duration.ofMinutes(1)))
+                    .isNotEmpty()
+                    .noneMatch(t -> t.name().equals("extension_table"));
+            conn.rollback();
+        }
     }
 
     /**

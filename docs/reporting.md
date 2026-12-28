@@ -17,7 +17,7 @@ Reports are written to `report-dir` (`./reports` by default; the Docker image us
 
 The HTML report is one self-contained file (no scripts, no external resources, all values escaped), so it can be
 opened from disk, attached to an e-mail or served as a static file. Row counts are exact `count(*)` taken right after
-the restore.
+the restore. Tables that belong to an extension are not listed.
 
 The **exit code** of a run-once check is the short answer: `0` = OK, `1` = the backup or a check failed,
 `2` = configuration or environment error (for example Docker is not reachable).
@@ -127,6 +127,7 @@ Never expose the metrics port publicly.
 
 `notify.google-chat-webhook-env` names the environment variable that holds the webhook URL (the URL itself never goes
 into the config file or the logs). Failures are always sent, successes only with `notify.on-success: true`.
+Warnings are part of the message, but do not cause one: a run that is `OK` with a warning counts as a success.
 
 ```yaml
 pg-restore-check:
