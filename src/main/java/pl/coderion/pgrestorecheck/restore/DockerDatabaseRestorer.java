@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
@@ -233,7 +234,8 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                                 + "a backup compressed more than once is not supported");
             }
             boolean publish = !useContainerIp();
-            containerId = createContainer(target, backup.file(), password, runId, publish);
+            Created created = createContainer(target, backup.file(), password, runId, publish);
+            containerId = created.id();
             docker.startContainerCmd(containerId).exec();
 
             waitUntilReady(containerId, password, target.startupTimeout());
@@ -265,7 +267,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                             null);
                 }
             }
-            long startupMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
+            long startupMillis = startupMillis(startedAt, System.nanoTime(), created.copyNanos());
 
             long restoreStart = System.nanoTime();
             ExecResult result =
@@ -319,9 +321,10 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         try {
             pullIfMissing(target.image());
             boolean publish = !useContainerIp();
-            containerId = createPhysicalContainer(target, backup.file(), runId, publish);
+            Created created = createPhysicalContainer(target, backup.file(), runId, publish);
+            containerId = created.id();
             docker.startContainerCmd(containerId).exec();
-            long startupMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
+            long startupMillis = startupMillis(startedAt, System.nanoTime(), created.copyNanos());
 
             long recoveryStart = System.nanoTime();
             waitUntilRecovered(containerId, password, target.restoreTimeout());
@@ -366,7 +369,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         }
     }
 
-    private String createPhysicalContainer(
+    private Created createPhysicalContainer(
             Target target, Path backupFile, String runId, boolean publish)
             throws IOException, InterruptedException {
         List<String> args = new ArrayList<>();
@@ -385,9 +388,15 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         Map<String, Path> files = new LinkedHashMap<>();
         files.put(BACKUP_PATH, backupFile);
         files.put(WAL_PATH, physical.walPath());
+        Predicate<String> neededWal =
+                cfg.backupTransfer() == BackupTransfer.MOUNT
+                        ? name -> true
+                        : WalSelection.neededFor(backupFile);
         return createWithFiles(
                 containerCommand(target, runId, publish).withEntrypoint(entrypoint).withCmd(args),
-                files);
+                files,
+                neededWal,
+                target.restoreTimeout());
     }
 
     /** Waits until Postgres has replayed the WAL and left recovery. */
@@ -439,7 +448,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
     // ---- container lifecycle ------------------------------------------------------------------
 
-    private String createContainer(
+    private Created createContainer(
             Target target, Path backupFile, String password, String runId, boolean publish)
             throws IOException, InterruptedException {
         List<String> cmd =
@@ -462,7 +471,17 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
         return createWithFiles(
                 containerCommand(target, runId, publish).withEnv(env).withCmd(cmd),
-                Map.of(BACKUP_PATH, backupFile));
+                Map.of(BACKUP_PATH, backupFile),
+                name -> true,
+                target.restoreTimeout());
+    }
+
+    /** A created container and how long copying files into it took. */
+    private record Created(String id, long copyNanos) {}
+
+    /** Time to a ready server; copying the backup grows with its size, so it is not included. */
+    static long startupMillis(long startedAt, long now, long copyNanos) {
+        return Duration.ofNanos(now - startedAt - copyNanos).toMillis();
     }
 
     /**
@@ -470,7 +489,11 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
      * copied. The container is registered as active; it is removed again if the files cannot be
      * provided.
      */
-    private String createWithFiles(CreateContainerCmd create, Map<String, Path> files)
+    private Created createWithFiles(
+            CreateContainerCmd create,
+            Map<String, Path> files,
+            Predicate<String> inDirectory,
+            Duration copyTimeout)
             throws IOException, InterruptedException {
         boolean mount = cfg.backupTransfer() == BackupTransfer.MOUNT;
         if (mount) {
@@ -488,11 +511,17 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         activeContainers.add(id);
         boolean ready = false;
         try {
+            long copyNanos = 0;
             if (!mount) {
-                ContainerFiles.copy(docker, id, files);
+                long copyStart = System.nanoTime();
+                ContainerFiles.copy(docker, id, files, inDirectory, copyTimeout);
+                copyNanos = System.nanoTime() - copyStart;
+                log.info(
+                        "Copied the backup into the container in {} ms",
+                        Duration.ofNanos(copyNanos).toMillis());
             }
             ready = true;
-            return id;
+            return new Created(id, copyNanos);
         } finally {
             if (!ready) {
                 cleanupAfterFailure(id);

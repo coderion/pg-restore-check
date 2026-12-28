@@ -261,8 +261,8 @@ pg_basebackup -Ft -z -X fetch -D - > base-$(date +%F).tar.gz
 
 * The target image needs the **same major version** and architecture as the source cluster.
 * The base backup can come from any source type and can be age-encrypted. The WAL archive must be a local directory.
-  With `docker.backup-transfer: copy` the whole directory is copied into the container, so keep only what is needed or
-  use `mount`.
+  With `docker.backup-transfer: copy` the segments written since the base backup started are copied into the container
+  (the whole directory if the start cannot be read from the backup); `mount` copies nothing.
 * Without `target-time`, a missing segment ends the recovery early without an error. A freshness check on a table that
   is written often catches this.
 * So that the copy cannot reach production, archiving, replication, subscriptions and `shared_preload_libraries` are
@@ -399,7 +399,7 @@ Usually not needed.
 |---|---|---|
 | `host` | `DOCKER_HOST` | Docker daemon address |
 | `connect-mode` | `auto` | how the tool reaches the database: `published-port`, `container-ip`, or `auto` (published port on a host, container IP when the tool itself runs in Docker) |
-| `backup-transfer` | `copy` | how the backup gets into the throwaway container: `copy` (through the Docker API) or `mount` (read-only bind mount) |
+| `backup-transfer` | `copy` | how the backup gets into the throwaway container: `copy` (through the Docker API, limited by the target's `restore-timeout`) or `mount` (read-only bind mount) |
 | `work-dir` | system temp dir | where downloaded, decrypted and unpacked backups are stored |
 | `stale-container-age` | `1h` | leftovers of a crashed run older than this are removed at the next run |
 | `pull-timeout`, `check-timeout` | `15m`, `5m` | image pull and per-check limits |
