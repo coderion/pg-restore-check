@@ -225,9 +225,7 @@ never logged and never part of an error message.
   decryption. The `sha256` in the report is the one of the decrypted dump.
 * A key that does not match, or a file that is not an age file, makes the run `FAILED` with the message from age
   (for example `no identity matched any of the recipients`).
-* The decrypted copy lives in `docker.work-dir`, which therefore needs free space equal to the backup and, as for
-  `sftp`, `s3` and `http`, must have the same path inside and outside the tool's container, **also with the `local`
-  source**. Without it Docker cannot see the file and the restore fails.
+* The decrypted copy lives in `docker.work-dir`, which therefore needs free space equal to the backup.
 * Files encrypted with a passphrase (instead of a key) are not supported: they need an interactive prompt.
 
 ### Physical backups and point-in-time recovery: `source.physical`
@@ -262,8 +260,9 @@ pg_basebackup -Ft -z -X fetch -D - > base-$(date +%F).tar.gz
 | `target-time` | end of the archive | recover up to this instant; the run fails if the archive does not reach it |
 
 * The target image needs the **same major version** and architecture as the source cluster.
-* The base backup can come from any source type and can be age-encrypted. The WAL archive must be a local directory;
-  when the tool runs in a container, it needs the same path inside and outside it.
+* The base backup can come from any source type and can be age-encrypted. The WAL archive must be a local directory.
+  With `docker.backup-transfer: copy` the segments written since the base backup started are copied into the container
+  (the whole directory if the start cannot be read from the backup); `mount` copies nothing.
 * Without `target-time`, a missing segment ends the recovery early without an error. A freshness check on a table that
   is written often catches this.
 * So that the copy cannot reach production, archiving, replication, subscriptions and `shared_preload_libraries` are
@@ -314,9 +313,7 @@ Any of them may also be gzip-compressed, for example the output of `pg_dump shop
 needed: gzip is recognised by the file content, not by the name (remember to let `source.pattern` match `*.gz`).
 
 * The backup is unpacked into a private directory in `docker.work-dir`, restored, and the unpacked copy is deleted.
-  The work directory therefore needs free space for the unpacked dump and, when the tool itself runs in a container,
-  the same path inside and outside it (see [examples](examples.md#docker-on-windows-and-linux)), also for a `local`
-  source.
+  The work directory therefore needs free space for the unpacked dump.
 * `source.checksum` and the reported size and SHA-256 refer to the compressed file, as stored.
 * For an encrypted backup (`shop.sql.gz.age`) the order is: decrypt, then unpack.
 * The report shows the format as, for example, `PLAIN (gzip)`. A damaged or truncated gzip file fails the run.
@@ -402,6 +399,7 @@ Usually not needed.
 |---|---|---|
 | `host` | `DOCKER_HOST` | Docker daemon address |
 | `connect-mode` | `auto` | how the tool reaches the database: `published-port`, `container-ip`, or `auto` (published port on a host, container IP when the tool itself runs in Docker) |
-| `work-dir` | system temp dir | where downloaded backups are stored (must have the same path inside and outside the tool's container, see [examples](examples.md#docker-on-windows-and-linux)) |
+| `backup-transfer` | `copy` | how the backup gets into the throwaway container: `copy` (through the Docker API, limited by the target's `restore-timeout`) or `mount` (read-only bind mount) |
+| `work-dir` | system temp dir | where downloaded, decrypted and unpacked backups are stored |
 | `stale-container-age` | `1h` | leftovers of a crashed run older than this are removed at the next run |
 | `pull-timeout`, `check-timeout` | `15m`, `5m` | image pull and per-check limits |

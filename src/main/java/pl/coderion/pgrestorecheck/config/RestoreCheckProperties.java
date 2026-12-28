@@ -58,6 +58,17 @@ public record RestoreCheckProperties(
         CONTAINER_IP
     }
 
+    /** How the backup gets into the throwaway container. */
+    public enum BackupTransfer {
+        /** Copied through the Docker API; the daemon does not need to see the tool's paths. */
+        COPY,
+        /**
+         * Bind-mounted read-only; no extra disk space, but the path must be the same for the tool
+         * and for the Docker daemon.
+         */
+        MOUNT
+    }
+
     /** Backup source. Only the fields relevant for the selected {@link SourceType} are used. */
     public record Source(
             SourceType type,
@@ -226,5 +237,6 @@ public record RestoreCheckProperties(
             @DefaultValue("1h") Duration staleContainerAge,
             @DefaultValue("15m") Duration pullTimeout,
             Path workDir,
-            @DefaultValue("5m") Duration checkTimeout) {}
+            @DefaultValue("5m") Duration checkTimeout,
+            @DefaultValue("COPY") BackupTransfer backupTransfer) {}
 }

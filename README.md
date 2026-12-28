@@ -55,29 +55,26 @@ first run. Replace `mydb.backup` with the file name and `postgres:16` with the P
 ```bash
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$PWD:$PWD" \
+  -v "$PWD:/backups:ro" \
+  -v "$PWD/reports:/reports" \
   -e PG_RESTORE_CHECK_SOURCE_TYPE=local \
-  -e PG_RESTORE_CHECK_SOURCE_PATH="$PWD" \
+  -e PG_RESTORE_CHECK_SOURCE_PATH=/backups \
   -e PG_RESTORE_CHECK_SOURCE_PATTERN=mydb.backup \
   -e PG_RESTORE_CHECK_TARGETS_0_IMAGE=postgres:16 \
-  -e PG_RESTORE_CHECK_REPORT_DIR="$PWD/reports" \
   coderion/pg-restore-check
 ```
 
 *Windows (PowerShell)*
 
 ```powershell
-$here  = (Get-Location).Path -replace '\\','/'
-$posix = '/' + $here.Substring(0,1).ToLower() + $here.Substring(2)
-
 docker run --rm `
   -v /var/run/docker.sock:/var/run/docker.sock `
-  -v "${here}:${posix}" `
+  -v "${PWD}:/backups:ro" `
+  -v "${PWD}/reports:/reports" `
   -e PG_RESTORE_CHECK_SOURCE_TYPE=local `
-  -e "PG_RESTORE_CHECK_SOURCE_PATH=${posix}" `
+  -e PG_RESTORE_CHECK_SOURCE_PATH=/backups `
   -e PG_RESTORE_CHECK_SOURCE_PATTERN=mydb.backup `
   -e PG_RESTORE_CHECK_TARGETS_0_IMAGE=postgres:16 `
-  -e "PG_RESTORE_CHECK_REPORT_DIR=${posix}/reports" `
   coderion/pg-restore-check
 ```
 
@@ -116,7 +113,7 @@ Good to know:
    (local files are used in place and never modified).
 2. **Verify** SHA-256 (if configured) and age.
 3. Read the dump header to detect the format and the **version of the server that produced it**.
-4. For every target: start `postgres:<tag>` with a random password, bind-mount the backup read-only, run
+4. For every target: start `postgres:<tag>` with a random password, copy the backup into it (or bind-mount it read-only), run
    `pg_restore` (or `psql` for plain SQL) **inside the container**, so client and server versions always match, and
    measure the time.
 5. Run the **checks** over JDBC.
@@ -131,13 +128,14 @@ next run.
 The tool starts containers through the Docker API. Mounting `/var/run/docker.sock` gives the process (and anything
 that can exploit it) **root-equivalent control of the host**. Run it on a dedicated host or VM, never expose the
 metrics port publicly, and prefer a rootless Docker daemon or a socket proxy that only allows container
-create/start/exec/remove if you can. Secrets (passwords, tokens, keys) are passed as environment variables and never
+create/start/exec/remove and copying files if you can. Secrets (passwords, tokens, keys) are passed as environment variables and never
 logged. See [SECURITY.md](SECURITY.md).
 
 ## Known limitations
 
 * The Docker daemon must be reachable; Windows containers are not supported.
-* Downloaded backups need free disk space equal to their size (local backups are used in place).
+* Downloaded backups need free disk space equal to their size. The backup is also copied into the container, which
+  needs the same space in Docker's storage; `docker.backup-transfer: mount` avoids that copy.
 * A gzip-compressed dump (for example `shop.sql.gz`) is unpacked into `docker.work-dir` for the run, which needs free
   space for the unpacked file. Other compressors (zstd, bzip2, xz) and ZIP archives are not supported.
 * Row counts use exact `count(*)`, which can be slow on very large tables.

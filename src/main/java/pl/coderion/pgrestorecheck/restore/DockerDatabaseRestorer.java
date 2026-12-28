@@ -12,11 +12,13 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
@@ -40,6 +42,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties;
+import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.BackupTransfer;
 import pl.coderion.pgrestorecheck.config.RestoreCheckProperties.Target;
 import pl.coderion.pgrestorecheck.restore.DumpInfo.Format;
 import pl.coderion.pgrestorecheck.source.BackupHandle;
@@ -52,7 +55,8 @@ import pl.coderion.pgrestorecheck.source.BackupHandle;
  * <ul>
  *   <li>{@code pg_restore}/{@code psql} run <em>inside</em> the container, so client and server
  *       versions match.
- *   <li>The backup file is bind-mounted read-only; it is never copied into memory.
+ *   <li>The backup file is streamed into the container, or bind-mounted read-only ({@code
+ *       docker.backup-transfer}); it is never loaded into memory.
  *   <li>The database password is random and never logged; the port is only published on 127.0.0.1
  *       (or the container IP is used when this tool itself runs in Docker).
  *   <li>Containers carry labels so that leftovers of crashed runs can be found and removed.
@@ -230,8 +234,8 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                                 + "a backup compressed more than once is not supported");
             }
             boolean publish = !useContainerIp();
-            containerId = createContainer(target, backup.file(), password, runId, publish);
-            activeContainers.add(containerId);
+            Created created = createContainer(target, backup.file(), password, runId, publish);
+            containerId = created.id();
             docker.startContainerCmd(containerId).exec();
 
             waitUntilReady(containerId, password, target.startupTimeout());
@@ -263,7 +267,7 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
                             null);
                 }
             }
-            long startupMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
+            long startupMillis = startupMillis(startedAt, System.nanoTime(), created.copyNanos());
 
             long restoreStart = System.nanoTime();
             ExecResult result =
@@ -317,10 +321,10 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         try {
             pullIfMissing(target.image());
             boolean publish = !useContainerIp();
-            containerId = createPhysicalContainer(target, backup.file(), runId, publish);
-            activeContainers.add(containerId);
+            Created created = createPhysicalContainer(target, backup.file(), runId, publish);
+            containerId = created.id();
             docker.startContainerCmd(containerId).exec();
-            long startupMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
+            long startupMillis = startupMillis(startedAt, System.nanoTime(), created.copyNanos());
 
             long recoveryStart = System.nanoTime();
             waitUntilRecovered(containerId, password, target.restoreTimeout());
@@ -365,8 +369,9 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         }
     }
 
-    private String createPhysicalContainer(
-            Target target, Path backupFile, String runId, boolean publish) {
+    private Created createPhysicalContainer(
+            Target target, Path backupFile, String runId, boolean publish)
+            throws IOException, InterruptedException {
         List<String> args = new ArrayList<>();
         for (String setting : PHYSICAL_SETTINGS) {
             args.addAll(List.of("-c", setting));
@@ -380,22 +385,18 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
         args.addAll(target.serverArgs());
 
         List<String> entrypoint = List.of("bash", "-c", PHYSICAL_SCRIPT, "pgrc-physical");
-        return containerCommand(
-                        target,
-                        runId,
-                        publish,
-                        new Bind(
-                                backupFile.toAbsolutePath().toString(),
-                                new Volume(BACKUP_PATH),
-                                AccessMode.ro),
-                        new Bind(
-                                physical.walPath().toAbsolutePath().toString(),
-                                new Volume(WAL_PATH),
-                                AccessMode.ro))
-                .withEntrypoint(entrypoint)
-                .withCmd(args)
-                .exec()
-                .getId();
+        Map<String, Path> files = new LinkedHashMap<>();
+        files.put(BACKUP_PATH, backupFile);
+        files.put(WAL_PATH, physical.walPath());
+        Predicate<String> neededWal =
+                cfg.backupTransfer() == BackupTransfer.MOUNT
+                        ? name -> true
+                        : WalSelection.neededFor(backupFile);
+        return createWithFiles(
+                containerCommand(target, runId, publish).withEntrypoint(entrypoint).withCmd(args),
+                files,
+                neededWal,
+                target.restoreTimeout());
     }
 
     /** Waits until Postgres has replayed the WAL and left recovery. */
@@ -447,8 +448,9 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
 
     // ---- container lifecycle ------------------------------------------------------------------
 
-    private String createContainer(
-            Target target, Path backupFile, String password, String runId, boolean publish) {
+    private Created createContainer(
+            Target target, Path backupFile, String password, String runId, boolean publish)
+            throws IOException, InterruptedException {
         List<String> cmd =
                 new ArrayList<>(
                         List.of(
@@ -467,23 +469,69 @@ public class DockerDatabaseRestorer implements DatabaseRestorer {
             env.add("POSTGRES_INITDB_ARGS=" + target.initdbArgs());
         }
 
-        Bind backup =
-                new Bind(
-                        backupFile.toAbsolutePath().toString(),
-                        new Volume(BACKUP_PATH),
-                        AccessMode.ro);
-        return containerCommand(target, runId, publish, backup)
-                .withEnv(env)
-                .withCmd(cmd)
-                .exec()
-                .getId();
+        return createWithFiles(
+                containerCommand(target, runId, publish).withEnv(env).withCmd(cmd),
+                Map.of(BACKUP_PATH, backupFile),
+                name -> true,
+                target.restoreTimeout());
     }
 
-    /** The parts every throwaway container shares: name, labels, port and read-only mounts. */
-    private CreateContainerCmd containerCommand(
-            Target target, String runId, boolean publish, Bind... binds) {
-        HostConfig host =
-                HostConfig.newHostConfig().withBinds(binds).withShmSize(target.shmSize().toBytes());
+    /** A created container and how long copying files into it took. */
+    private record Created(String id, long copyNanos) {}
+
+    /** Time to a ready server; copying the backup grows with its size, so it is not included. */
+    static long startupMillis(long startedAt, long now, long copyNanos) {
+        return Duration.ofNanos(now - startedAt - copyNanos).toMillis();
+    }
+
+    /**
+     * Creates the container and makes the files available at the given paths, read-only mounted or
+     * copied. The container is registered as active; it is removed again if the files cannot be
+     * provided.
+     */
+    private Created createWithFiles(
+            CreateContainerCmd create,
+            Map<String, Path> files,
+            Predicate<String> inDirectory,
+            Duration copyTimeout)
+            throws IOException, InterruptedException {
+        boolean mount = cfg.backupTransfer() == BackupTransfer.MOUNT;
+        if (mount) {
+            create.getHostConfig()
+                    .withBinds(
+                            files.entrySet().stream()
+                                    .map(f ->
+                                            new Bind(
+                                                    f.getValue().toAbsolutePath().toString(),
+                                                    new Volume(f.getKey()),
+                                                    AccessMode.ro))
+                                    .toArray(Bind[]::new));
+        }
+        String id = create.exec().getId();
+        activeContainers.add(id);
+        boolean ready = false;
+        try {
+            long copyNanos = 0;
+            if (!mount) {
+                long copyStart = System.nanoTime();
+                ContainerFiles.copy(docker, id, files, inDirectory, copyTimeout);
+                copyNanos = System.nanoTime() - copyStart;
+                log.info(
+                        "Copied the backup into the container in {} ms",
+                        Duration.ofNanos(copyNanos).toMillis());
+            }
+            ready = true;
+            return new Created(id, copyNanos);
+        } finally {
+            if (!ready) {
+                cleanupAfterFailure(id);
+            }
+        }
+    }
+
+    /** The parts every throwaway container shares: name, labels, port and shared memory. */
+    private CreateContainerCmd containerCommand(Target target, String runId, boolean publish) {
+        HostConfig host = HostConfig.newHostConfig().withShmSize(target.shmSize().toBytes());
         ExposedPort pg = ExposedPort.tcp(5432);
         if (publish) {
             host.withPortBindings(new PortBinding(Ports.Binding.bindIp("127.0.0.1"), pg));
