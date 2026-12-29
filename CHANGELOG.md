@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/coderion/pg-restore-check/compare/v1.9.0...v1.9.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* port image build, Dependabot and documentation fixes from mongo-restore-check ([#64](https://github.com/coderion/pg-restore-check/issues/64)) ([9a2e98a](https://github.com/coderion/pg-restore-check/commit/9a2e98ab2cb13ac11fecae4791d26429adea585f))
+
 ## [1.9.0](https://github.com/coderion/pg-restore-check/compare/v1.8.1...v1.9.0) (2026-12-29)
 
 
