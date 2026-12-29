@@ -20,8 +20,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
         filippo.io/age/cmd/age filippo.io/age/cmd/age-keygen
 # the licences of everything that is linked into the two programs, Go itself included
 RUN go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' \
-        filippo.io/age/cmd/age filippo.io/age/cmd/age-keygen | sort -u \
-    | while read -r module dir; do \
+        filippo.io/age/cmd/age filippo.io/age/cmd/age-keygen > /tmp/modules \
+    && sort -u /tmp/modules | while read -r module dir; do \
         mkdir -p "/licenses/$module" && cp "$dir/LICENSE" "/licenses/$module/" || exit 1; \
     done \
     && mkdir -p /licenses/go && cp "$(go env GOROOT)/LICENSE" /licenses/go/

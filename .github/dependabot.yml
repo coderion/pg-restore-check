@@ -42,10 +42,15 @@ updates:
       # the Java version is chosen together with pom.xml
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
+      # the only updates of 3-eclipse-temurin-<java> change the Java or the Maven major version
+      - dependency-name: maven
 
   # age and its Go modules, built into the image
   - package-ecosystem: gomod
     directory: /docker/age
+    # go.mod marks every module of the two tools as indirect
+    allow:
+      - dependency-type: all
     schedule:
       interval: weekly
       day: monday
