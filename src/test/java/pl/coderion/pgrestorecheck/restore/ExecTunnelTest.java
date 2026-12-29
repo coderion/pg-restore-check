@@ -78,6 +78,33 @@ class ExecTunnelTest {
 
         tunnel.close();
 
+        assertThat(tunnel.accepting()).isFalse();
         assertThatThrownBy(() -> new Socket("127.0.0.1", port)).isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void closeWaitsAlsoOnAnInterruptedThreadAndKeepsTheInterrupt() throws Exception {
+        // a close that does not wait is often lucky, so one attempt would prove little
+        for (int attempt = 0; attempt < 20; attempt++) {
+            var tunnel = ExecTunnel.open(mock(DockerClient.class), "id");
+            // lets the thread reach accept(), where closing the socket alone does not end it at
+            // once
+            Thread.sleep(1);
+            boolean interrupted;
+            boolean accepting;
+
+            Thread.currentThread().interrupt();
+            try {
+                tunnel.close();
+                // read at once: any later step would give the thread time to end by itself
+                accepting = tunnel.accepting();
+            } finally {
+                // also clears the flag, so that it does not reach the next attempt
+                interrupted = Thread.interrupted();
+            }
+
+            assertThat(interrupted).isTrue();
+            assertThat(accepting).isFalse();
+        }
     }
 }
