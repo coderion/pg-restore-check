@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.9.0](https://github.com/coderion/pg-restore-check/compare/v1.8.1...v1.9.0) (2026-12-29)
+
+
+### Features
+
+* initial release ([20d087b](https://github.com/coderion/pg-restore-check/commit/20d087bb14903655160ee9c1d4436b8a90acf34b))
+
+
+### Bug Fixes
+
+* wait until the exec tunnel stops listening on close ([64bb944](https://github.com/coderion/pg-restore-check/commit/64bb9441a448ddacfb7111574ef5c1a5c741c544))
+* wait until the exec tunnel stops listening on close ([8000f1e](https://github.com/coderion/pg-restore-check/commit/8000f1e417cf450f4e014d988e10f19ab465e087))
+
 ## [1.8.1](https://github.com/coderion/pg-restore-check/compare/v1.8.0...v1.8.1) (2026-12-28)
 
 
