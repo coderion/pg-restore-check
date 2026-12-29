@@ -115,7 +115,8 @@ directory (`report-dir`); there is no database. Off by default. See [Reports](re
 | `web.auth.enabled` | `false` | require HTTP Basic authentication for the UI and the API (not for `/actuator`). Off by default |
 | `web.auth.username`, `web.auth.password-from-env` | none | required when `web.auth.enabled` is `true`; the variable holds the password. If it is empty the application does not start. Setting them without `web.auth.enabled: true` is rejected, so that a login is never skipped by mistake |
 
-Exit codes in `run-once` mode: `0` = OK, `1` = the backup or a check failed, `2` = configuration or environment error.
+Exit codes in `run-once` mode: `0` = OK, `1` = the run failed (the backup could not be fetched or restored, or a check
+failed), `2` = the tool could not do its job (for example an invalid configuration).
 
 ## `source`: where the backup comes from
 
