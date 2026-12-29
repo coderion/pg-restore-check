@@ -84,9 +84,10 @@ These commands need version 1.7.0 or newer. Docker keeps using an image it alrea
 **2. Read the result.**
 
 * The last log line says `finished with status OK` (or `FAILED`).
-* The exit code is the result: `0` = OK, `1` = the backup does not restore or a check failed, `2` = configuration or
-  environment error (for example Docker is not reachable). Show it with `echo $?` (Linux) or `$LASTEXITCODE`
-  (PowerShell).
+* The exit code is the result: `0` = OK, `1` = the run failed (the backup does not restore, a check failed, or a target
+  could not be started, for example because of a mistyped image tag), `2` = configuration or environment error (for
+  example the tool cannot reach Docker). Show it with `echo $?` (Linux) or `$LASTEXITCODE` (PowerShell). If `docker run`
+  itself fails, the code is Docker's own.
 * Open `reports/latest.html` in a browser: status, restore time, checks and a list of tables with row counts. The
   same data for scripts is in `reports/latest.json`.
 

@@ -58,8 +58,9 @@ pg-restore-check:
     table-rows: [public.patients, public.visits]
 ```
 
-Without any `checks` the run still proves that the backup is fresh, intact and **restores**, that the restored
-database accepts a connection and that it has tables. Checks add "and it contains what it should".
+Without any `checks` the run still proves that the backup is intact and **restores**, that the restored database
+accepts a connection and that it has tables. The age of the backup is checked only when `source.max-age` is set.
+Checks add "and it contains what it should".
 
 Durations are written `30s`, `15m`, `26h`, `7d`; sizes `500MB`, `20GB`.
 
