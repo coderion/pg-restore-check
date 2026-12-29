@@ -19,8 +19,8 @@ The HTML report is one self-contained file (no scripts, no external resources, a
 opened from disk, attached to an e-mail or served as a static file. Row counts are exact `count(*)` taken right after
 the restore. Tables that belong to an extension are not listed.
 
-The **exit code** of a run-once check is the short answer: `0` = OK, `1` = the backup or a check failed,
-`2` = configuration or environment error (for example Docker is not reachable).
+The **exit code** of a run-once check is the short answer: `0` = OK, `1` = the run failed (the backup could not
+be fetched or restored, or a check failed), `2` = the tool could not do its job (for example Docker is not reachable).
 
 Example JSON report (shortened):
 

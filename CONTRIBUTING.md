@@ -31,15 +31,14 @@ Implement `Check`, and register a `CheckProvider` bean that creates it from a `c
 
 ## Releasing the Docker image
 
-The image `coderion/pg-restore-check` is published to Docker Hub by the `docker-publish` workflow when a version tag
-is pushed:
+Releases are managed by release-please: it keeps a release PR open on `master`, built from the
+[Conventional Commits](https://www.conventionalcommits.org/) since the last release. Merging the PR
+`chore(master): release X.Y.Z` creates the `v*` tag and the GitHub release, and the `docker-publish` workflow publishes
+`coderion/pg-restore-check` to Docker Hub. The `-SNAPSHOT` PR that follows only raises the version and publishes
+nothing. A version tag pushed by hand publishes an image too.
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The tag `v0.1.0` produces the image tags `0.1.0`, `0.1`, `0` and `latest` (linux/amd64 and linux/arm64). One-time
+For example, the tag `v1.0.0` produces the image tags `1.0.0`, `1.0`, `1` and `latest` (linux/amd64 and linux/arm64). One-time
 setup: add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with
-read & write scope, never the account password). Running the workflow by hand from the Actions tab publishes only an
-`sha-<commit>` tag.
+read & write scope, never the account password). Running the workflow by hand from the Actions tab on a branch
+publishes only an `sha-<commit>` tag; run on a version tag, it publishes that version's tags again and may move `latest`
+back to it.

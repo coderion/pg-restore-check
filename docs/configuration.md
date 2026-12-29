@@ -58,8 +58,9 @@ pg-restore-check:
     table-rows: [public.patients, public.visits]
 ```
 
-Without any `checks` the run still proves that the backup is fresh, intact and **restores**, that the restored
-database accepts a connection and that it has tables. Checks add "and it contains what it should".
+Without any `checks` the run still proves that the backup is intact and **restores**, that the restored database
+accepts a connection and that it has tables. The age of the backup is checked only when `source.max-age` is set.
+Checks add "and it contains what it should".
 
 Durations are written `30s`, `15m`, `26h`, `7d`; sizes `500MB`, `20GB`.
 
@@ -114,7 +115,8 @@ directory (`report-dir`); there is no database. Off by default. See [Reports](re
 | `web.auth.enabled` | `false` | require HTTP Basic authentication for the UI and the API (not for `/actuator`). Off by default |
 | `web.auth.username`, `web.auth.password-from-env` | none | required when `web.auth.enabled` is `true`; the variable holds the password. If it is empty the application does not start. Setting them without `web.auth.enabled: true` is rejected, so that a login is never skipped by mistake |
 
-Exit codes in `run-once` mode: `0` = OK, `1` = the backup or a check failed, `2` = configuration or environment error.
+Exit codes in `run-once` mode: `0` = OK, `1` = the run failed (the backup could not be fetched or restored, or a check
+failed), `2` = the tool could not do its job (for example an invalid configuration).
 
 ## `source`: where the backup comes from
 
