@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/coderion/pg-restore-check/compare/v1.8.1...v1.9.0) (2026-12-29)
+
+
+### Features
+
+* initial release ([20d087b](https://github.com/coderion/pg-restore-check/commit/20d087bb14903655160ee9c1d4436b8a90acf34b))
+
 ## [1.8.1](https://github.com/coderion/pg-restore-check/compare/v1.8.0...v1.8.1) (2026-12-28)
 
 
