@@ -17,6 +17,8 @@ Automatically restore your PostgreSQL backups in a throwaway Docker container an
 
 > Untested backups are just hopes.
 
+Looking for a similar tool for MongoDB? See [mongo-restore-check](https://github.com/coderion/mongo-restore-check).
+
 A backup job that exits with code 0 proves very little: the file may be truncated, stale, impossible to restore on the
 Postgres version you run, or restorable but missing last week's data. `pg-restore-check` restores the backup into a
 fresh Postgres container, runs checks, and tells you the result (exit code, HTML/JSON report, metrics, alerts), so you
