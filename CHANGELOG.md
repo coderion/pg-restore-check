@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/coderion/pg-restore-check/compare/v1.9.1...v1.9.2) (2027-01-02)
+
+
+### Documentation
+
+* link to mongo-restore-check in README ([1a5a91b](https://github.com/coderion/pg-restore-check/commit/1a5a91b1a1c01d7b14b3fd8b95417c5c31541c24))
+
 ## [1.9.1](https://github.com/coderion/pg-restore-check/compare/v1.9.0...v1.9.1) (2026-12-29)
 
 
